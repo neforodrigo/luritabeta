@@ -1,0 +1,1659 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lurita - Chatbot de Trilhas Educacionais</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- jsPDF Libraries for PDF Export -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.23/jspdf.plugin.autotable.min.js"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #F0F4F8;
+        }
+        .bncc-tag {
+            background-color: #D6EEFF;
+            color: #003E6B;
+            padding: 2px 8px;
+            border-radius: 9999px;
+            font-size: 0.75rem;
+            font-weight: 500;
+            display: inline-block;
+            margin: 2px;
+            border: 1px solid #B2DAFF;
+        }
+        #chat-messages, #saved-trails-container, #trail-editor-container, #extra-content-container {
+            scroll-behavior: smooth;
+        }
+        /* Custom Checkbox */
+        .custom-checkbox:checked {
+            background-image: url("data:image/svg+xml,%3csvg viewBox='0 0 16 16' fill='white' xmlns='http://www.w3.org/2000/svg'%3e%3cpath d='M12.207 4.793a1 1 0 010 1.414l-5 5a1 1 0 01-1.414 0l-2-2a1 1 0 011.414-1.414L6.5 9.086l4.293-4.293a1 1 0 011.414 0z'/%3e%3c/svg%3e");
+            background-color: #009BFF;
+            border-color: #009BFF;
+        }
+        /* Custom scrollbar */
+        #chat-messages::-webkit-scrollbar, #saved-trails-container::-webkit-scrollbar, #trail-editor-container::-webkit-scrollbar, #extra-content-container::-webkit-scrollbar {
+            width: 6px;
+        }
+        #chat-messages::-webkit-scrollbar-track, #saved-trails-container::-webkit-scrollbar-track, #trail-editor-container::-webkit-scrollbar-track, #extra-content-container::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        #chat-messages::-webkit-scrollbar-thumb, #saved-trails-container::-webkit-scrollbar-thumb, #trail-editor-container::-webkit-scrollbar-thumb, #extra-content-container::-webkit-scrollbar-thumb {
+            background-color: #d1d5db;
+            border-radius: 20px;
+        }
+        /* Drag and Drop styles */
+        .draggable-item {
+            cursor: move;
+        }
+        .dragging {
+            opacity: 0.5;
+            background: #cceeff;
+        }
+        /* Sidebar Active State */
+        .sidebar-active {
+            background-color: #4DB8FF;
+            color: #002D4B;
+            font-weight: 700;
+        }
+         .sidebar-inactive {
+            color: #cbd5e1; /* slate-300 */
+        }
+        .sidebar-inactive:hover {
+            background-color: #003E6B;
+            color: white;
+        }
+        .star-rating svg {
+            display: inline-block;
+            width: 1.25rem;
+            height: 1.25rem;
+        }
+    </style>
+</head>
+<body class="bg-[#F0F4F8]">
+
+    <!-- Sidebar Menu -->
+    <aside class="w-64 bg-[#002D4B] text-white flex flex-col flex-shrink-0 fixed top-0 left-0 h-full">
+        <div class="h-28 flex items-center justify-center px-6 gap-4">
+             <img src="https://i.imgur.com/7kNwkC5.png" alt="Lurita Logo" class="h-[4.5rem] w-[4.5rem] rounded-full border-2 border-[#003E6B]">
+             <h1 class="text-4xl font-bold">
+                <span style="color: #F54242;">L</span><span style="color: #FFD900;">u</span><span style="color: #4DB8FF;">ri</span><span style="color: #C066FF;">t</span><span style="color: #30D158;">a</span>
+             </h1>
+        </div>
+        <nav class="p-4 flex-grow">
+            <ul id="sidebar-menu" class="space-y-2">
+                <li>
+                    <a href="#" id="painel-gestao-btn" class="flex items-center gap-3 px-4 py-2 rounded-lg font-medium">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-5 h-5"><rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/></svg>
+                        <span>Painel de Gestão</span>
+                    </a>
+                </li>
+                <li>
+                    <a href="#" id="start-chat-btn-sidebar" class="flex items-center gap-3 px-4 py-2 rounded-lg font-medium">
+                       <img src="https://i.imgur.com/7kNwkC5.png" alt="Ícone da Lurita" class="w-5 h-5 rounded-full">
+                       <span>Conversar com a Lurita</span>
+                   </a>
+               </li>
+                
+                <li id="trilhas-menu-container">
+                    <button id="trilhas-menu-button" class="w-full flex items-center justify-between gap-3 px-4 py-2 rounded-lg">
+                        <div class="flex items-center gap-3">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-5 h-5"><path d="M4 11a9 9 0 0 1 9 9"/><path d="M4 4a16 16 0 0 1 16 16"/><circle cx="5" cy="19" r="1"/></svg>
+                            <span>Minhas Trilhas</span>
+                        </div>
+                        <svg id="trilhas-chevron" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-4 h-4 transition-transform"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                    </button>
+                    <div id="trilhas-dropdown" class="pl-8 pt-1 hidden">
+                        <ul class="space-y-1">
+                             <li>
+                                <a href="#" id="new-trail-btn" class="block px-4 py-2 text-sm rounded-md text-white hover:bg-[#003E6B] font-medium">Criar nova trilha</a>
+                            </li>
+                            <li>
+                                <a href="#" id="saved-trails-btn" class="block px-4 py-2 text-sm rounded-md text-slate-300 hover:bg-[#003E6B] hover:text-white font-medium">Trilhas Salvas</a>
+                            </li>
+                            <div id="saved-trails-submenu" class="border-l border-slate-500 ml-4 pl-4 mt-1 space-y-1">
+                                <!-- Saved trails links will be injected here -->
+                            </div>
+                        </ul>
+                    </div>
+                </li>
+
+                <li>
+                    <a href="#" id="extra-content-btn" class="flex items-center gap-3 px-4 py-2 rounded-lg font-medium">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-5 h-5"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>
+                        <span>Conteúdos Extra</span>
+                    </a>
+                </li>
+            </ul>
+        </nav>
+        <div class="p-4 mt-auto">
+            <img src="https://i.imgur.com/4GM0hZj.png" alt="Alura Logo" class="h-12">
+        </div>
+    </aside>
+
+    <!-- Main Content -->
+    <div class="ml-64 flex-1 flex flex-col">
+        <div class="container mx-auto flex flex-col flex-grow h-full max-w-4xl p-4">
+            <header class="flex justify-end items-center mb-4 flex-shrink-0">
+                <!-- Profile Dropdown -->
+                <div class="relative" id="profile-menu-container">
+                    <button id="profile-menu-button" class="flex items-center gap-3 text-left">
+                        <!-- User info will be populated by JS -->
+                    </button>
+                    <!-- Dropdown Menu -->
+                    <div id="profile-dropdown" class="hidden absolute right-0 mt-2 w-64 bg-white rounded-md shadow-lg py-1 z-20 border border-slate-200">
+                        <!-- Dropdown options will be populated by JS -->
+                    </div>
+                </div>
+            </header>
+
+            <main id="main-content" class="bg-white rounded-2xl shadow-sm flex-grow flex flex-col min-h-[calc(100vh-8rem)]">
+                
+                <!-- Management View -->
+                <div id="management-view" class="hidden flex-grow flex flex-col p-6">
+                    <h1 class="text-2xl font-bold text-[#003E6B] mb-6">Painel de Gestão</h1>
+                    <a href="#" id="start-chat-btn-panel" class="group block p-6 mb-6 rounded-lg border hover:shadow-lg transition-all bg-gradient-to-r from-sky-400 to-blue-500 text-white flex items-center gap-4">
+                        <img src="https://i.imgur.com/7kNwkC5.png" alt="Ícone da Lurita" class="w-12 h-12 rounded-full border-2 border-white/50">
+                        <div>
+                           <h2 class="font-bold text-xl">Conversar com a Lurita</h2>
+                           <p class="text-sm opacity-90">Clique aqui para criar uma nova trilha de aprendizado do zero.</p>
+                       </div>
+                   </a>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <!-- Gerenciar Turmas -->
+                        <a href="#" id="manage-classes-btn" class="group block p-6 rounded-lg border border-transparent hover:shadow-lg transition-all bg-gradient-to-br from-[#002D4B] to-[#003E6B] text-white">
+                            <div class="flex items-center gap-4">
+                                <div class="flex-shrink-0 w-12 h-12 flex items-center justify-center bg-white/10 rounded-lg">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                                </div>
+                                <div>
+                                    <h3 class="font-bold text-lg text-white">Gerenciar Turmas</h3>
+                                    <p class="text-sm text-slate-300">Crie, edite e organize suas turmas.</p>
+                                </div>
+                            </div>
+                        </a>
+                        <!-- Gerenciar Trilhas -->
+                        <a href="#" id="manage-trails-link" class="group block p-6 rounded-lg border border-transparent hover:shadow-lg transition-all bg-gradient-to-br from-[#002D4B] to-[#003E6B] text-white">
+                            <div class="flex items-center gap-4">
+                                 <div class="flex-shrink-0 w-12 h-12 flex items-center justify-center bg-white/10 rounded-lg">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11a9 9 0 0 1 9 9"/><path d="M4 4a16 16 0 0 1 16 16"/><circle cx="5" cy="19" r="1"/></svg>
+                                </div>
+                                <div>
+                                    <h3 class="font-bold text-lg text-white">Gerenciar Trilhas</h3>
+                                    <p class="text-sm text-slate-300">Acesse e edite suas trilhas salvas.</p>
+                                </div>
+                            </div>
+                        </a>
+                         <!-- Startlab_ -->
+                        <a href="#" class="group block p-6 rounded-lg border border-transparent hover:shadow-lg transition-all bg-gradient-to-br from-[#002D4B] to-[#003E6B] text-white">
+                             <div class="flex items-center gap-4">
+                                 <div class="flex-shrink-0 w-12 h-12 flex items-center justify-center bg-white/10 rounded-lg">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3v3a4 4 0 0 0 4 4h0a4 4 0 0 0 4-4V3m-6 6v10m4-10v10m-8 0h12"/><path d="M7 3h10v5a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2Z"/></svg>
+                                </div>
+                                <div>
+                                    <h3 class="font-bold text-lg">Start<span style="color: #F54242;">l</span><span style="color: #FFD900;">a</span><span style="color: #4DB8FF;">b</span><span style="color: #C066FF;">_</span></h3>
+                                    <p class="text-sm text-slate-300">Explore o laboratório de inovações.</p>
+                                </div>
+                            </div>
+                        </a>
+                        <!-- Plataforma Start -->
+                         <a href="#" class="group block p-6 rounded-lg border border-transparent hover:shadow-lg transition-all bg-gradient-to-br from-[#002D4B] to-[#003E6B] text-white">
+                             <div class="flex items-center gap-4">
+                                 <div class="flex-shrink-0 w-12 h-12 flex items-center justify-center bg-white/10 rounded-lg">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.3.09-3.1a2 2 0 0 0-2.43-2.44c-.8.61-2.26.62-3.1.09z"/><path d="m12 15-3-3a2.2 2.2 0 0 1 2-3.95A12.8 12.8 0 0 1 22 2c0 2.72-.78 7.5-6 11a2.2 2.2 0 0 1-3.95 2z"/></svg>
+                                </div>
+                                <div>
+                                     <h3 class="font-bold text-lg">Plataforma <span style="color: #30D158;">S</span><span style="color: #4DB8FF;">t</span><span style="color: #FFD900;">a</span><span style="color: #F54242;">r</span><span style="color: #C066FF;">t</span></h3>
+                                    <p class="text-sm text-slate-300">Acesse o ambiente principal de ensino.</p>
+                                </div>
+                            </div>
+                        </a>
+                    </div>
+                </div>
+
+                <!-- Chat View -->
+                <div id="chat-view" class="flex-grow flex flex-col">
+                    <div id="chat-messages" class="flex-grow p-6 space-y-4 overflow-y-auto">
+                        <!-- As mensagens do chat serão inseridas aqui -->
+                    </div>
+                    <div id="action-buttons" class="p-4 bg-slate-50 border-t border-slate-200 rounded-b-2xl">
+                        <!-- Botões de ação e campo de input do usuário serão inseridos aqui -->
+                    </div>
+                </div>
+                
+                <!-- Saved Trails View -->
+                <div id="saved-trails-view" class="hidden flex-grow flex flex-col p-6">
+                    <h1 class="text-2xl font-bold text-[#003E6B] mb-4">Minhas Trilhas Salvas</h1>
+                    <div id="saved-trails-container" class="space-y-3 overflow-y-auto">
+                        <!-- Lista de trilhas salvas será inserida aqui -->
+                    </div>
+                </div>
+
+                <!-- Trail Editor View -->
+                <div id="trail-editor-view" class="hidden flex-grow flex flex-col p-6 space-y-4">
+                    <!-- Editor de trilha será inserido aqui -->
+                </div>
+
+                <!-- Manage Classes View -->
+                <div id="manage-classes-view" class="hidden flex-grow flex flex-col p-6">
+                    <h1 class="text-2xl font-bold text-[#003E6B] mb-4">Gerenciar Turmas</h1>
+                    <div id="manage-classes-container" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <!-- Turmas serão inseridas aqui -->
+                    </div>
+                </div>
+
+                 <!-- Extra Content View -->
+                <div id="extra-content-view" class="hidden flex-grow flex flex-col p-6">
+                    <h1 class="text-2xl font-bold text-[#003E6B] mb-4">Conteúdos Extra sobre Tecnologia</h1>
+                    <div id="extra-content-container" class="space-y-6 overflow-y-auto">
+                        
+                        <!-- YouTube Section -->
+                        <div>
+                            <h2 class="text-xl font-bold text-slate-700 mb-3">Vídeos Recomendados</h2>
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <a href="https://www.youtube.com/watch?v=SoIpR-kbRcA" target="_blank" class="block bg-slate-50 p-3 rounded-lg border border-slate-200 hover:shadow-md transition-shadow">
+                                    <img src="https://img.youtube.com/vi/SoIpR-kbRcA/hqdefault.jpg" alt="Thumbnail do vídeo" class="rounded-md mb-2 w-full h-40 object-cover">
+                                    <h3 class="font-semibold text-slate-800">O Futuro da Educação: Tecnologia e Professor</h3>
+                                    <p class="text-sm text-slate-500">Canal: Canal USP</p>
+                                </a>
+                                <a href="https://www.youtube.com/watch?v=8mei6uVttho" target="_blank" class="block bg-slate-50 p-3 rounded-lg border border-slate-200 hover:shadow-md transition-shadow">
+                                     <img src="https://img.youtube.com/vi/8mei6uVttho/hqdefault.jpg" alt="Thumbnail do vídeo" class="rounded-md mb-2 w-full h-40 object-cover">
+                                    <h3 class="font-semibold text-slate-800">Programação para Crianças e Adolescentes</h3>
+                                    <p class="text-sm text-slate-500">Canal: Alura</p>
+                                </a>
+                            </div>
+                        </div>
+
+                        <!-- Articles Section -->
+                        <div>
+                            <h2 class="text-xl font-bold text-slate-700 mb-3">Artigos e Ferramentas</h2>
+                             <div class="space-y-3">
+                                <a href="https://www.geekie.com.br/blog/tecnologia-na-educacao/" target="_blank" class="block bg-slate-50 p-4 rounded-lg border border-slate-200 hover:shadow-md transition-shadow">
+                                    <h3 class="font-semibold text-slate-800">O que é tecnologia na educação e quais os seus benefícios?</h3>
+                                    <p class="text-sm text-slate-500">Uma introdução completa sobre o impacto da tecnologia no ambiente escolar. Fonte: Geekie</p>
+                                </a>
+                                <a href="https://escoladainteligencia.com.br/blog/ferramentas-tecnologicas-para-sala-de-aula/" target="_blank" class="block bg-slate-50 p-4 rounded-lg border border-slate-200 hover:shadow-md transition-shadow">
+                                    <h3 class="font-semibold text-slate-800">10 ferramentas tecnológicas para usar em sala de aula</h3>
+                                    <p class="text-sm text-slate-500">Descubra plataformas e apps que podem dinamizar o aprendizado. Fonte: Escola da Inteligência</p>
+                                </a>
+                                 <a href="https://www.canva.com/pt_br/educacao/" target="_blank" class="block bg-slate-50 p-4 rounded-lg border border-slate-200 hover:shadow-md transition-shadow">
+                                    <h3 class="font-semibold text-slate-800">Canva para Educação</h3>
+                                    <p class="text-sm text-slate-500">Ferramenta de design gratuita para criar apresentações, atividades e materiais visuais incríveis. Fonte: Canva</p>
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+            </main>
+        </div>
+    </div>
+    
+    <!-- Rating Modal -->
+    <div id="rating-modal-overlay" class="hidden fixed inset-0 bg-black bg-opacity-50 z-40 flex items-center justify-center p-4">
+        <div id="rating-modal" class="bg-white rounded-lg shadow-xl p-6 w-full max-w-md">
+            <!-- Content will be injected by JS -->
+        </div>
+    </div>
+
+    <script>
+        // --- INÍCIO DA BASE DE CONHECIMENTO (ATUALIZADA) ---
+        const clientes = [
+            { "id_cliente": 1, "nome_cliente": "Ensino Fundamental" },
+            { "id_cliente": 2, "nome_cliente": "Ensino Médio" }
+        ];
+
+        const cursos = [
+            { "id_curso": "ALURA_EF01", "nome_curso": "Introdução à computação: iniciando meus estudos", "aulas_previstas": 4 },
+            { "id_curso": "ALURA_EF02", "nome_curso": "Introdução à computação: aprofundando meus estudos", "aulas_previstas": 4 },
+            { "id_curso": "ALURA_EF03", "nome_curso": "Lógica de programação: exploração criativa", "aulas_previstas": 8 },
+            { "id_curso": "ALURA_EF04", "nome_curso": "Cultura Digital: uma aventura no fórum com Cody", "aulas_previstas": 4 },
+            { "id_curso": "ALURA_EF05", "nome_curso": "Meu primeiro jogo: criando um game de corrida", "aulas_previstas": 8 },
+            { "id_curso": "ALURA_EF06", "nome_curso": "Meu primeiro jogo: um game de corrida com placar", "aulas_previstas": 8 },
+            { "id_curso": "ALURA_EF07", "nome_curso": "Modelagem 3D: criando um personagem", "aulas_previstas": 8 },
+            { "id_curso": "ALURA_EF08", "nome_curso": "Listas e repetição: criando um jogo da memória", "aulas_previstas": 8 },
+            { "id_curso": "ALURA_EF09", "nome_curso": "Hardware e Software: explorando um computador por dentro", "aulas_previstas": 4 },
+            { "id_curso": "ALURA_EF10", "nome_curso": "Lógica de programação: um jogo de adivinhação", "aulas_previstas": 8 },
+            { "id_curso": "ALURA_EF11", "nome_curso": "Internet: como a rede funciona?", "aulas_previstas": 8 },
+            { "id_curso": "ALURA_EF12", "nome_curso": "Planilhas: construindo um modelo financeiro", "aulas_previstas": 8 },
+            { "id_curso": "ALURA_EF13", "nome_curso": "Lógica de programação: um jogo com funções e placar", "aulas_previstas": 8 },
+            { "id_curso": "ALURA_EF14", "nome_curso": "Meu primeiro App: construindo um aplicativo de sorteio", "aulas_previstas": 8 },
+            { "id_curso": "ALURA_EF15", "nome_curso": "Meu primeiro App: criando um aplicativo de votação", "aulas_previstas": 8 },
+            { "id_curso": "ALURA_EF16", "nome_curso": "Internet das coisas: automação com arduíno", "aulas_previstas": 8 },
+            { "id_curso": "ALURA_EF17", "nome_curso": "Inteligência artificial: criando um projeto com IA", "aulas_previstas": 8 },
+            { "id_curso": "ALURA_EF18", "nome_curso": "Unidade nova [nivelamento python]", "aulas_previstas": 8 },
+            { "id_curso": "ALURA_EF19", "nome_curso": "Unidade nova [python (ordenação de lista)]", "aulas_previstas": 8 },
+            { "id_curso": "ALURA_EF20", "nome_curso": "Unidade nova (python criptografia)", "aulas_previstas": 8 },
+            { "id_curso": "ALURA_EF21", "nome_curso": "Unidade nova [python grafos]", "aulas_previstas": 8 },
+            { "id_curso": "ALURA_EM01", "nome_curso": "Introdução à computação: tecnologias na sociedade do futuro", "aulas_previstas": 4 },
+            { "id_curso": "ALURA_EM02", "nome_curso": "Lógica de programação : criando arte interativa com P5.js", "aulas_previstas": 8 },
+            { "id_curso": "ALURA_EM03", "nome_curso": "Listas, funções e repetição: criando um jogo de corrida", "aulas_previstas": 8 },
+            { "id_curso": "ALURA_EM04", "nome_curso": "Blog com HTML/CSS", "aulas_previstas": 8 },
+            { "id_curso": "ALURA_EM05", "nome_curso": "Blog com HTML/CSS", "aulas_previstas": 8 },
+            { "id_curso": "ALURA_EM06", "nome_curso": "IA em projetos", "aulas_previstas": 8 },
+            { "id_curso": "ALURA_EM07", "nome_curso": "Planilhas: analisando dados", "aulas_previstas": 8 },
+            { "id_curso": "ALURA_EM08", "nome_curso": "Introdução a banco de dados com SQL", "aulas_previstas": 8 },
+            { "id_curso": "ALURA_EM09", "nome_curso": "Introdução a python - desafios de programação", "aulas_previstas": 8 },
+            { "id_curso": "ALURA_EM10", "nome_curso": "Ciência de dados: construindo uma análise de dados com Python", "aulas_previstas": 8 },
+            { "id_curso": "ALURA_EM11", "nome_curso": "Inteligência artificial e sociedade", "aulas_previstas": 8 },
+            { "id_curso": "ALURA_EM12", "nome_curso": "IA em apresentações", "aulas_previstas": 8 },
+            { "id_curso": "ALURA_EM13", "nome_curso": "Segurança digital", "aulas_previstas": 8 },
+            { "id_curso": "ALURA_EM14", "nome_curso": "Página web: criando seu portfólio de projetos", "aulas_previstas": 8 },
+            { "id_curso": "ALURA_EM15", "nome_curso": "Comparar interfaces e UX. acessibilidade", "aulas_previstas": 8 },
+            { "id_curso": "ALURA_EM16", "nome_curso": "Bolhas em redes sociais Grafos", "aulas_previstas": 8 },
+            { "id_curso": "ALURA_EM17", "nome_curso": "Comparação de algoritmos", "aulas_previstas": 8 },
+            { "id_curso": "ALURA_EM18", "nome_curso": "Segurança digital com criptografia em python", "aulas_previstas": 8 },
+            { "id_curso": "ALURA_EM19", "nome_curso": "Python: Modelos computacionais avançado", "aulas_previstas": 8 },
+            { "id_curso": "ALURA_EM20", "nome_curso": "LLM em projetos", "aulas_previstas": 8 },
+            { "id_curso": "ALURA_EM21", "nome_curso": "Metaprogramação", "aulas_previstas": 8 }
+        ];
+
+        const habilidades_bncc = [
+            { "codigo_bncc": "EF06CO01", "ano": "6", "etapa": "Fundamental", "palavra_chave": "Problemas do Cotidiano", "descricao": "Identificar e descrever problemas do cotidiano, cuja solução pode ser apoiada por ferramentas digitais, decompondo-os em partes menores para resolvê-los de forma mais simples e eficiente." },
+            { "codigo_bncc": "EF06CO02", "ano": "6", "etapa": "Fundamental", "palavra_chave": "Elaboração de Algoritmos", "descricao": "Elaborar algoritmos para resolver problemas do cotidiano." },
+            { "codigo_bncc": "EF06CO07", "ano": "6", "etapa": "Fundamental", "palavra_chave": "Representação de Informações", "descricao": "Utilizar diferentes formas de representação de informações (textos, imagens, sons, etc.) para criar documentos e apresentações." },
+            { "codigo_bncc": "EF06CO08", "ano": "6", "etapa": "Fundamental", "palavra_chave": "Gerenciamento de Arquivos", "descricao": "Compreender e utilizar diferentes formas de armazenar, manipular, compactar e recuperar arquivos, documentos e metadados." },
+            { "codigo_bncc": "EF06CO09", "ano": "6", "etapa": "Fundamental", "palavra_chave": "Ética Digital", "descricao": "Apresentar conduta e linguagem apropriadas ao se comunicar em ambiente digital, considerando a ética e o respeito." },
+            { "codigo_bncc": "EF06CO10", "ano": "6", "etapa": "Fundamental", "palavra_chave": "Tecnologia e Sustentabilidade", "descricao": "Analisar o consumo de tecnologia na sociedade, compreendendo criticamente o caminho da produção dos recursos bem como aspectos ligados à obsolescência e a sustentabilidade." },
+            { "codigo_bncc": "EF07CO01", "ano": "7", "etapa": "Fundamental", "palavra_chave": "Algoritmos com Repetição e Decisão", "descricao": "Desenvolver algoritmos para resolver problemas, utilizando estruturas de repetição e decisão." },
+            { "codigo_bncc": "EF07CO02", "ano": "7", "etapa": "Fundamental", "palavra_chave": "Desenvolvimento e Depuração", "descricao": "Desenvolver e depurar programas para resolver problemas, de forma individual e colaborativa." },
+            { "codigo_bncc": "EF07CO06", "ano": "7", "etapa": "Fundamental", "palavra_chave": "Redes de Computadores", "descricao": "Entender os conceitos básicos de redes de computadores, como endereço IP, protocolo e domínio." },
+            { "codigo_bncc": "EF07CO07", "ano": "7", "etapa": "Fundamental", "palavra_chave": "Modelagem com Planilhas", "descricao": "Utilizar planilhas eletrônicas para criar modelos que permitam simular e analisar diferentes cenários e tomar decisões baseadas em dados." },
+            { "codigo_bncc": "EF07CO08", "ano": "7", "etapa": "Fundamental", "palavra_chave": "Representação de Dados", "descricao": "Utilizar diferentes formas de representação de dados (listas, tabelas, grafos, etc.) para organizar e visualizar informações." },
+            { "codigo_bncc": "EF08CO01", "ano": "8", "etapa": "Fundamental", "palavra_chave": "Recursão", "descricao": "Aplicar o conceito de recursão para resolver problemas que podem ser divididos em subproblemas menores e semelhantes." },
+            { "codigo_bncc": "EF08CO03", "ano": "8", "etapa": "Fundamental", "palavra_chave": "Algoritmos de Ordenação", "descricao": "Desenvolver algoritmos de ordenação para classificar e organizar conjuntos de dados." },
+            { "codigo_bncc": "EF08CO05", "ano": "8", "etapa": "Fundamental", "palavra_chave": "Dispositivos e Sensores", "descricao": "Conhecer e utilizar diferentes dispositivos computacionais, como sensores e atuadores, para coletar dados e interagir com o ambiente." },
+            { "codigo_bncc": "EF08CO06", "ano": "8", "etapa": "Fundamental", "palavra_chave": "Sistemas Operacionais", "descricao": "Compreender o funcionamento de sistemas operacionais, identificando suas principais funções e características." },
+            { "codigo_bncc": "EF08CO08", "ano": "8", "etapa": "Fundamental", "palavra_chave": "Modelagem 3D", "descricao": "Criar modelos tridimensionais utilizando software de modelagem 3D, explorando conceitos de geometria e design." },
+            { "codigo_bncc": "EF09CO01", "ano": "9", "etapa": "Fundamental", "palavra_chave": "Grafos", "descricao": "Utilizar o conceito de grafos para modelar e resolver problemas que envolvem relações e conexões entre elementos." },
+            { "codigo_bncc": "EF09CO02", "ano": "9", "etapa": "Fundamental", "palavra_chave": "Algoritmos Paralelos", "descricao": "Aplicar o conceito de algoritmo em paralelo para resolver problemas que podem ser divididos em tarefas independentes e executadas simultaneamente." },
+            { "codigo_bncc": "EF09CO04", "ano": "9", "etapa": "Fundamental", "palavra_chave": "Malware e Segurança", "descricao": "Identificar e analisar diferentes tipos de malware, como vírus e worms, compreendendo suas formas de propagação e os riscos associados." },
+            { "codigo_bncc": "EF09CO05", "ano": "9", "etapa": "Fundamental", "palavra_chave": "Criptografia", "descricao": "Analisar e aplicar técnicas de criptografia para proteger informações e garantir a segurança de dados." },
+            { "codigo_bncc": "EF09CO10", "ano": "9", "etapa": "Fundamental", "palavra_chave": "Análise Crítica da Informação", "descricao": "Avaliar a veracidade, credibilidade e relevância da informação em seus diferentes formatos, sendo capaz de identificar o propósito pelo qual foi disseminada." },
+            { "codigo_bncc": "EM13CO01", "ano": "1-3", "etapa": "Médio", "palavra_chave": "Reutilização de Soluções", "descricao": "Explorar e construir a solução de problemas por meio da reutilização de partes de soluções existentes." },
+            { "codigo_bncc": "EM13CO02", "ano": "1-3", "etapa": "Médio", "palavra_chave": "Refinamento de Soluções", "descricao": "Explorar e construir a solução de problemas por meio de refinamentos, utilizando diversos níveis de abstração desde a especificação até a implementação." },
+            { "codigo_bncc": "EM13CO03", "ano": "1-3", "etapa": "Médio", "palavra_chave": "Análise de Algoritmos", "descricao": "Identificar o comportamento dos algoritmos no que diz respeito ao consumo de recursos como tempo de execução, espaço de memória e energia, entre outros." },
+            { "codigo_bncc": "EM13CO04", "ano": "1-3", "etapa": "Médio", "palavra_chave": "Metaprogramação", "descricao": "Reconhecer o conceito de metaprogramação como uma forma de generalização na construção de programas, permitindo que algoritmos sejam entrada ou saída para outros algoritmos." },
+            { "codigo_bncc": "EM13CO05", "ano": "1-3", "etapa": "Médio", "palavra_chave": "Limites da Computação", "descricao": "Identificar os limites da Computação para diferenciar o que pode ou não ser automatizado, buscando uma compreensão mais ampla dos limites dos processos mentais envolvidos na resolução de problemas." },
+            { "codigo_bncc": "EM13CO06", "ano": "1-3", "etapa": "Médio", "palavra_chave": "Avaliação de Software", "descricao": "Avaliar software levando em consideração diferentes características e métricas associadas." },
+            { "codigo_bncc": "EM13CO07", "ano": "1-3", "etapa": "Médio", "palavra_chave": "Funcionamento de Redes", "descricao": "Compreender as diferentes tecnologias, bem como equipamentos, protocolos e serviços envolvidos no funcionamento de redes de computadores, identificando suas possibilidades de escala e confiabilidade." },
+            { "codigo_bncc": "EM13CO08", "ano": "1-3", "etapa": "Médio", "palavra_chave": "Tecnologia e Segurança", "descricao": "Entender como mudanças na tecnologia afetam a segurança, incluindo novas maneiras de preservar sua privacidade e dados pessoais on-line, reportando suspeitas e buscando ajuda em situações de risco." },
+            { "codigo_bncc": "EM13CO09", "ano": "1-3", "etapa": "Médio", "palavra_chave": "Tecnologias no Trabalho", "descricao": "Identificar tecnologias digitais, sua presença e formas de uso, nas diferentes atividades no mundo do trabalho." },
+            { "codigo_bncc": "EM13CO10", "ano": "1-3", "etapa": "Médio", "palavra_chave": "Fundamentos de IA", "descricao": "Conhecer os fundamentos da Inteligência Artificial, comparando-a com a inteligência humana, analisando suas potencialidades, riscos e limites." },
+            { "codigo_bncc": "EM13CO11", "ano": "1-3", "etapa": "Médio", "palavra_chave": "Modelos Computacionais", "descricao": "Criar e explorar modelos computacionais simples para simular e fazer previsões, identificando sua importância no desenvolvimento científico." },
+            { "codigo_bncc": "EM13CO12", "ano": "1-3", "etapa": "Médio", "palavra_chave": "Ciência de Dados", "descricao": "Produzir, analisar, gerir e compartilhar informações a partir de dados, utilizando princípios de ciência de dados." },
+            { "codigo_bncc": "EM13CO13", "ano": "1-3", "etapa": "Médio", "palavra_chave": "Representação de Dados Digitais", "descricao": "Analisar e utilizar as diferentes formas de representação e consulta a dados em formato digital para pesquisas científicas." },
+            { "codigo_bncc": "EM13CO14", "ano": "1-3", "etapa": "Médio", "palavra_chave": "Confiabilidade da Informação", "descricao": "Avaliar a confiabilidade das informações encontradas em meio digital, investigando seus modos de construção e considerando a autoria, a estrutura e o propósito da mensagem." },
+            { "codigo_bncc": "EM13CO15", "ano": "1-3", "etapa": "Médio", "palavra_chave": "Experiência do Usuário (UX)", "descricao": "Analisar a interação entre usuários e artefatos computacionais, abordando aspectos da experiência do usuário e promovendo reflexão sobre a qualidade do uso dos artefatos nas esferas do trabalho, do lazer e do estudo." },
+            { "codigo_bncc": "EM13CO16", "ano": "1-3", "etapa": "Médio", "palavra_chave": "Projetos com Robótica", "descricao": "Desenvolver projetos com robótica, utilizando artefatos físicos ou simuladores." },
+            { "codigo_bncc": "EM13CO17", "ano": "1-3", "etapa": "Médio", "palavra_chave": "Colaboração em Redes Virtuais", "descricao": "Construir redes virtuais de interação e colaboração, favorecendo o desenvolvimento de projetos de forma segura, legal e ética." },
+            { "codigo_bncc": "EM13CO18", "ano": "1-3", "etapa": "Médio", "palavra_chave": "Gestão de Projetos Colaborativos", "descricao": "Planejar e gerenciar projetos integrados às áreas de conhecimento de forma colaborativa, solucionando problemas, usando diversos artefatos computacionais." },
+            { "codigo_bncc": "EM13CO19", "ano": "1-3", "etapa": "Médio", "palavra_chave": "Comunicação Digital de Propostas", "descricao": "Expor, argumentar e negociar propostas, produtos e serviços, utilizando diferentes mídias e ferramentas digitais." },
+            { "codigo_bncc": "EM13CO20", "ano": "1-3", "etapa": "Médio", "palavra_chave": "Criação e Publicação de Conteúdo", "descricao": "Criar conteúdos, disponibilizando-os em ambientes virtuais para publicação e compartilhamento, avaliando a confiabilidade e as consequências da disseminação dessas informações." },
+            { "codigo_bncc": "EM13CO21", "ano": "1-3", "etapa": "Médio", "palavra_chave": "Comunicação com Objetos Digitais", "descricao": "Comunicar ideias complexas de forma clara por meio de objetos digitais como mapas conceituais, infográficos, hipertextos e outros." },
+            { "codigo_bncc": "EM13CO22", "ano": "1-3", "etapa": "Médio", "palavra_chave": "Produção de Mídia Digital", "descricao": "Produzir e publicar conteúdo como textos, imagens, áudios, vídeos e suas associações, bem como ferramentas para sua integração, organização e apresentação, utilizando diferentes mídias digitais." },
+            { "codigo_bncc": "EM13CO23", "ano": "1-3", "etapa": "Médio", "palavra_chave": "Análise de Comunidades Virtuais", "descricao": "Analisar criticamente as experiências em comunidades virtuais e as relações advindas da interação e comunicação com outras pessoas, bem como seus impactos na sociedade." },
+            { "codigo_bncc": "EM13CO24", "ano": "1-3", "etapa": "Médio", "palavra_chave": "Saúde e Tecnologia", "descricao": "Identificar e reconhecer como as redes sociais e artefatos computacionais em geral interferem na saúde física e mental de seus usuários." },
+            { "codigo_bncc": "EM13CO25", "ano": "1-3", "etapa": "Médio", "palavra_chave": "Diálogo em Ambientes Virtuais", "descricao": "Dialogar em ambientes virtuais com segurança e respeito às diferenças culturais e pessoais, reconhecendo e denunciando atitudes abusivas." },
+            { "codigo_bncc": "EM13CO26", "ano": "1-3", "etapa": "Médio", "palavra_chave": "Direito Digital", "descricao": "Aplicar os conceitos e pressupostos do direito digital em sua conduta e experiências com o cotidiano da cultura digital, bem como na produção e uso de artefatos computacionais." }
+        ];
+
+        const trilhas = [
+            { "id_trilha": 1, "nome_trilha": "Trilha Padrão - Ensino Fundamental - 6º Ano", "id_cliente": 1, "ano_serie": "6º Ano" },
+            { "id_trilha": 2, "nome_trilha": "Trilha Padrão - Ensino Fundamental - 7º Ano", "id_cliente": 1, "ano_serie": "7º Ano" },
+            { "id_trilha": 3, "nome_trilha": "Trilha Padrão - Ensino Fundamental - 8º Ano", "id_cliente": 1, "ano_serie": "8º Ano" },
+            { "id_trilha": 4, "nome_trilha": "Trilha Padrão - Ensino Fundamental - 9º Ano", "id_cliente": 1, "ano_serie": "9º Ano" },
+            { "id_trilha": 5, "nome_trilha": "Trilha Padrão - Ensino Médio - 1ª Série", "id_cliente": 2, "ano_serie": "1ª Série" },
+            { "id_trilha": 6, "nome_trilha": "Trilha Padrão - Ensino Médio - 2ª Série", "id_cliente": 2, "ano_serie": "2ª Série" },
+            { "id_trilha": 7, "nome_trilha": "Trilha Padrão - Ensino Médio - 3ª Série", "id_cliente": 2, "ano_serie": "3ª Série" }
+        ];
+
+        const trilha_curso = [
+            { "id_trilha": 1, "id_curso": "ALURA_EF01", "ordem": 1, "periodo": "1º Trimestre" }, { "id_trilha": 2, "id_curso": "ALURA_EF01", "ordem": 1, "periodo": "1º Trimestre" }, { "id_trilha": 3, "id_curso": "ALURA_EF01", "ordem": 1, "periodo": "1º Trimestre" }, { "id_trilha": 4, "id_curso": "ALURA_EF01", "ordem": 1, "periodo": "1º Trimestre" },
+            { "id_trilha": 1, "id_curso": "ALURA_EF02", "ordem": 2, "periodo": "1º Trimestre" }, { "id_trilha": 2, "id_curso": "ALURA_EF02", "ordem": 2, "periodo": "1º Trimestre" }, { "id_trilha": 3, "id_curso": "ALURA_EF02", "ordem": 2, "periodo": "1º Trimestre" }, { "id_trilha": 4, "id_curso": "ALURA_EF02", "ordem": 2, "periodo": "1º Trimestre" },
+            { "id_trilha": 1, "id_curso": "ALURA_EF03", "ordem": 3, "periodo": "1º Trimestre" }, { "id_trilha": 1, "id_curso": "ALURA_EF04", "ordem": 4, "periodo": "1º Trimestre" },
+            { "id_trilha": 1, "id_curso": "ALURA_EF05", "ordem": 5, "periodo": "2º Trimestre" }, { "id_trilha": 1, "id_curso": "ALURA_EF06", "ordem": 6, "periodo": "2º Trimestre" },
+            { "id_trilha": 1, "id_curso": "ALURA_EF07", "ordem": 7, "periodo": "3º Trimestre" }, { "id_trilha": 2, "id_curso": "ALURA_EF08", "ordem": 3, "periodo": "1º Trimestre" },
+            { "id_trilha": 2, "id_curso": "ALURA_EF09", "ordem": 4, "periodo": "1º Trimestre" }, { "id_trilha": 2, "id_curso": "ALURA_EF10", "ordem": 5, "periodo": "2º Trimestre" },
+            { "id_trilha": 2, "id_curso": "ALURA_EF11", "ordem": 6, "periodo": "2º Trimestre" }, { "id_trilha": 2, "id_curso": "ALURA_EF12", "ordem": 7, "periodo": "3º Trimestre" },
+            { "id_trilha": 3, "id_curso": "ALURA_EF13", "ordem": 3, "periodo": "1º Trimestre" }, { "id_trilha": 3, "id_curso": "ALURA_EF14", "ordem": 4, "periodo": "1º Trimestre" },
+            { "id_trilha": 3, "id_curso": "ALURA_EF15", "ordem": 5, "periodo": "2º Trimestre" }, { "id_trilha": 3, "id_curso": "ALURA_EF16", "ordem": 6, "periodo": "3º Trimestre" },
+            { "id_trilha": 4, "id_curso": "ALURA_EF17", "ordem": 3, "periodo": "1º Trimestre" }, { "id_trilha": 4, "id_curso": "ALURA_EF18", "ordem": 4, "periodo": "2º Trimestre" },
+            { "id_trilha": 4, "id_curso": "ALURA_EF19", "ordem": 5, "periodo": "2º Trimestre" }, { "id_trilha": 4, "id_curso": "ALURA_EF20", "ordem": 6, "periodo": "3º Trimestre" },
+            { "id_trilha": 4, "id_curso": "ALURA_EF21", "ordem": 7, "periodo": "3º Trimestre" }, { "id_trilha": 5, "id_curso": "ALURA_EM01", "ordem": 1, "periodo": "1º Trimestre" },
+            { "id_trilha": 5, "id_curso": "ALURA_EM02", "ordem": 2, "periodo": "1º Trimestre" }, { "id_trilha": 5, "id_curso": "ALURA_EM03", "ordem": 3, "periodo": "1º Trimestre" },
+            { "id_trilha": 5, "id_curso": "ALURA_EM04", "ordem": 4, "periodo": "2º Trimestre" }, { "id_trilha": 5, "id_curso": "ALURA_EM05", "ordem": 5, "periodo": "2º Trimestre" },
+            { "id_trilha": 5, "id_curso": "ALURA_EM06", "ordem": 6, "periodo": "2º Trimestre" }, { "id_trilha": 5, "id_curso": "ALURA_EM07", "ordem": 7, "periodo": "3º Trimestre" },
+            { "id_trilha": 5, "id_curso": "ALURA_EM08", "ordem": 8, "periodo": "3º Trimestre" }, { "id_trilha": 6, "id_curso": "ALURA_EM09", "ordem": 1, "periodo": "1º Trimestre" },
+            { "id_trilha": 6, "id_curso": "ALURA_EM10", "ordem": 2, "periodo": "1º Trimestre" }, { "id_trilha": 6, "id_curso": "ALURA_EM11", "ordem": 3, "periodo": "2º Trimestre" },
+            { "id_trilha": 6, "id_curso": "ALURA_EM12", "ordem": 4, "periodo": "2º Trimestre" }, { "id_trilha": 6, "id_curso": "ALURA_EM13", "ordem": 5, "periodo": "2º Trimestre" },
+            { "id_trilha": 6, "id_curso": "ALURA_EM14", "ordem": 6, "periodo": "3º Trimestre" }, { "id_trilha": 6, "id_curso": "ALURA_EM15", "ordem": 7, "periodo": "3º Trimestre" },
+            { "id_trilha": 6, "id_curso": "ALURA_EM16", "ordem": 8, "periodo": "3º Trimestre" }, { "id_trilha": 7, "id_curso": "ALURA_EM17", "ordem": 1, "periodo": "2º Trimestre" },
+            { "id_trilha": 7, "id_curso": "ALURA_EM18", "ordem": 2, "periodo": "2º Trimestre" }, { "id_trilha": 7, "id_curso": "ALURA_EM19", "ordem": 3, "periodo": "2º Trimestre" },
+            { "id_trilha": 7, "id_curso": "ALURA_EM20", "ordem": 4, "periodo": "3º Trimestre" }, { "id_trilha": 7, "id_curso": "ALURA_EM21", "ordem": 5, "periodo": "3º Trimestre" }
+        ];
+
+        const curso_habilidade = [
+            { "id_curso": "ALURA_EF02", "codigo_bncc": "EF06CO07" }, { "id_curso": "ALURA_EF02", "codigo_bncc": "EF06CO08" },
+            { "id_curso": "ALURA_EF02", "codigo_bncc": "EF07CO06" }, { "id_curso": "ALURA_EF02", "codigo_bncc": "EF08CO05" },
+            { "id_curso": "ALURA_EF02", "codigo_bncc": "EF08CO06" }, { "id_curso": "ALURA_EF03", "codigo_bncc": "EF06CO02" },
+            { "id_curso": "ALURA_EF04", "codigo_bncc": "EF06CO09" }, { "id_curso": "ALURA_EF04", "codigo_bncc": "EF06CO10" },
+            { "id_curso": "ALURA_EF05", "codigo_bncc": "EF06CO02" }, { "id_curso": "ALURA_EF06", "codigo_bncc": "EF07CO01" },
+            { "id_curso": "ALURA_EF07", "codigo_bncc": "EF08CO08" }, { "id_curso": "ALURA_EF08", "codigo_bncc": "EF07CO02" },
+            { "id_curso": "ALURA_EF10", "codigo_bncc": "EF07CO01" }, { "id_curso": "ALURA_EF11", "codigo_bncc": "EF07CO06" },
+            { "id_curso": "ALURA_EF12", "codigo_bncc": "EF07CO07" }, { "id_curso": "ALURA_EF13", "codigo_bncc": "EF08CO01" },
+            { "id_curso": "ALURA_EF14", "codigo_bncc": "EF08CO03" }, { "id_curso": "ALURA_EF16", "codigo_bncc": "EF08CO05" },
+            { "id_curso": "ALURA_EF17", "codigo_bncc": "EF09CO10" }, { "id_curso": "ALURA_EF18", "codigo_bncc": "EF09CO02" },
+            { "id_curso": "ALURA_EF19", "codigo_bncc": "EF08CO03" }, { "id_curso": "ALURA_EF19", "codigo_bncc": "EF09CO02" },
+            { "id_curso": "ALURA_EF20", "codigo_bncc": "EF09CO04" }, { "id_curso": "ALURA_EF20", "codigo_bncc": "EF09CO05" },
+            { "id_curso": "ALURA_EF21", "codigo_bncc": "EF09CO01" },
+            { "id_curso": "ALURA_EM02", "codigo_bncc": "EM13CO01" }, { "id_curso": "ALURA_EM02", "codigo_bncc": "EM13CO02" },
+            { "id_curso": "ALURA_EM04", "codigo_bncc": "EM13CO14" }, { "id_curso": "ALURA_EM04", "codigo_bncc": "EM13CO22" },
+            { "id_curso": "ALURA_EM05", "codigo_bncc": "EM13CO14" }, { "id_curso": "ALURA_EM05", "codigo_bncc": "EM13CO22" },
+            { "id_curso": "ALURA_EM06", "codigo_bncc": "EM13CO10" }, { "id_curso": "ALURA_EM07", "codigo_bncc": "EM13CO11" },
+            { "id_curso": "ALURA_EM07", "codigo_bncc": "EM13CO12" }, { "id_curso": "ALURA_EM09", "codigo_bncc": "EM13CO12" },
+            { "id_curso": "ALURA_EM10", "codigo_bncc": "EM13CO12" }, { "id_curso": "ALURA_EM10", "codigo_bncc": "EM13CO13" },
+            { "id_curso": "ALURA_EM13", "codigo_bncc": "EM13CO08" }, { "id_curso": "ALURA_EM14", "codigo_bncc": "EM13CO18" },
+            { "id_curso": "ALURA_EM15", "codigo_bncc": "EM13CO15" }, { "id_curso": "ALURA_EM18", "codigo_bncc": "EM13CO08" },
+            { "id_curso": "ALURA_EM21", "codigo_bncc": "EM13CO04" }
+        ];
+        
+        const anos = ["6º Ano", "7º Ano", "8º Ano", "9º Ano", "1ª Série", "2ª Série", "3ª Série"];
+        const turmas = ["Turma A", "Turma B", "Turma C", "Turma D"];
+        // --- FIM DA BASE DE CONHECIMENTO ---
+
+
+        // --- LÓGICA DO CHATBOT E DA APLICAÇÃO ---
+
+        document.addEventListener('DOMContentLoaded', () => {
+            // Elementos da UI
+            const chatView = document.getElementById('chat-view');
+            const chatMessages = document.getElementById('chat-messages');
+            const actionButtons = document.getElementById('action-buttons');
+            const savedTrailsView = document.getElementById('saved-trails-view');
+            const savedTrailsContainer = document.getElementById('saved-trails-container');
+            const trailEditorView = document.getElementById('trail-editor-view');
+            const extraContentView = document.getElementById('extra-content-view');
+            const managementView = document.getElementById('management-view');
+            const manageClassesView = document.getElementById('manage-classes-view');
+            
+            // Variáveis de estado
+            let conversationState = 'awaiting_user_input';
+            let chatInput = {};
+            let currentGeneratedTrail = null;
+            let savedTrails = [];
+
+            // --- LÓGICA DE USUÁRIOS E PERFIL ---
+            const users = [
+                 { id: 1, name: "Maria Eunice da Silva Souza", title: "Professora", school: "Escola Estadual Dona Ana Rosa de Araújo", avatar: "https://i.imgur.com/8bTzh7k.png" },
+                 { id: 2, name: "Ana Mercedes Carraro", title: "Coordenadora Pedagógica", school: "Escola Municipal Adolfo Gordo", avatar: "https://i.imgur.com/MMWxAAt.png" },
+                 { id: 3, name: "Wesley Martins Santos", title: "Professor", school: "Escola Estadual Amorim Lima", avatar: "https://i.imgur.com/xM5eq3u.png" }
+            ];
+            let currentUserId = 1;
+
+            const profileMenuButton = document.getElementById('profile-menu-button');
+            const profileDropdown = document.getElementById('profile-dropdown');
+            const profileMenuContainer = document.getElementById('profile-menu-container');
+
+            function updateProfileDisplay() {
+                const currentUser = users.find(u => u.id === currentUserId);
+                if (!currentUser) return;
+                
+                let avatarHTML = '';
+                if(currentUser.avatar) {
+                    avatarHTML = `<img src="${currentUser.avatar}" alt="Avatar de ${currentUser.name}" class="w-12 h-12 rounded-full object-cover">`;
+                } else {
+                    avatarHTML = `<div class="w-12 h-12 rounded-full bg-sky-100 flex items-center justify-center flex-shrink-0">
+                        <span class="text-xl font-bold text-sky-600">${currentUser.name.charAt(0)}</span>
+                    </div>`;
+                }
+
+                profileMenuButton.innerHTML = `
+                    <div class="text-right">
+                        <h2 class="font-bold text-slate-900">${currentUser.name}</h2>
+                        <p class="text-sm text-slate-500">${currentUser.title} @ ${currentUser.school}</p>
+                    </div>
+                    ${avatarHTML}
+                `;
+
+                let dropdownHTML = `
+                    <a href="#" class="block px-4 py-2 text-sm text-slate-700 hover:bg-slate-100">Configurações</a>
+                    <a href="#" class="block px-4 py-2 text-sm text-slate-700 hover:bg-slate-100">Sair</a>
+                    <div class="border-t border-slate-200 my-1"></div>
+                    <div class="px-4 py-2 text-xs text-slate-400">Alternar usuário</div>
+                `;
+                users.forEach(user => {
+                    if (user.id !== currentUserId) {
+                        dropdownHTML += `<a href="#" class="block px-4 py-2 text-sm text-slate-700 hover:bg-slate-100" onclick="switchUser(${user.id})">${user.name}</a>`;
+                    }
+                });
+                profileDropdown.innerHTML = dropdownHTML;
+            }
+
+            window.switchUser = (userId) => {
+                currentUserId = userId;
+                updateProfileDisplay();
+                profileDropdown.classList.add('hidden');
+                loadTrailsFromStorage(); // Reload trails for the new user
+            };
+
+            profileMenuButton.addEventListener('click', (event) => {
+                event.stopPropagation();
+                profileDropdown.classList.toggle('hidden');
+            });
+            
+            // --- LÓGICA DE VISUALIZAÇÃO (VIEWS) ---
+            function showView(viewName) {
+                chatView.classList.add('hidden');
+                savedTrailsView.classList.add('hidden');
+                trailEditorView.classList.add('hidden');
+                extraContentView.classList.add('hidden');
+                managementView.classList.add('hidden');
+                manageClassesView.classList.add('hidden');
+
+                document.getElementById(viewName).classList.remove('hidden');
+
+                if (viewName === 'management-view') {
+                     updateSidebarActiveState('painel-gestao-btn');
+                } else if (viewName === 'chat-view') {
+                    updateSidebarActiveState('start-chat-btn-sidebar');
+                } else if (viewName === 'saved-trails-view' || viewName === 'manage-classes-view') {
+                    updateSidebarActiveState('trilhas-menu-button');
+                } else if (viewName === 'extra-content-view') {
+                     updateSidebarActiveState('extra-content-btn');
+                } else {
+                    updateSidebarActiveState(null);
+                }
+            }
+
+            function updateSidebarActiveState(activeId) {
+                const sidebarButtons = document.querySelectorAll('#sidebar-menu a, #sidebar-menu button');
+                sidebarButtons.forEach(btn => {
+                    btn.classList.remove('sidebar-active');
+                    btn.classList.add('sidebar-inactive');
+                });
+
+                // Close dropdown by default
+                trilhasDropdown.classList.add('hidden');
+                trilhasChevron.classList.remove('rotate-180');
+
+
+                if (activeId) {
+                    const activeButton = document.getElementById(activeId);
+                    if (activeButton) {
+                        activeButton.classList.add('sidebar-active');
+                        activeButton.classList.remove('sidebar-inactive');
+                        
+                        // If a child of the dropdown is active, keep it open
+                        if (activeButton.closest('#trilhas-menu-container')) {
+                            const trilhasButton = document.getElementById('trilhas-menu-button');
+                            trilhasButton.classList.add('sidebar-active');
+                            trilhasButton.classList.remove('sidebar-inactive');
+                            trilhasDropdown.classList.remove('hidden');
+                            trilhasChevron.classList.add('rotate-180');
+                        }
+                    }
+                }
+            }
+
+            function showManagementView() {
+                showView('management-view');
+            }
+
+
+            // --- FUNÇÕES DE PERSISTÊNCIA (localStorage) ---
+            function loadTrailsFromStorage() {
+                const trailsJSON = localStorage.getItem(`savedTrails_user${currentUserId}`);
+                savedTrails = trailsJSON ? JSON.parse(trailsJSON) : [];
+                updateSavedTrailsMenu();
+            }
+
+            function saveTrailsToStorage() {
+                localStorage.setItem(`savedTrails_user${currentUserId}`, JSON.stringify(savedTrails));
+                updateSavedTrailsMenu();
+            }
+
+            // --- LÓGICA DO CHAT ---
+            function scrollToBottom() {
+                chatMessages.scrollTop = chatMessages.scrollHeight;
+            }
+
+            function addMessage(content, sender, isHTML = false) {
+                const messageWrapper = document.createElement('div');
+                messageWrapper.className = `flex items-start gap-3 ${sender === 'user' ? 'justify-end' : 'justify-start'}`;
+
+                const messageBubble = document.createElement('div');
+                messageBubble.className = `max-w-md lg:max-w-lg p-3 rounded-2xl ${sender === 'user' ? 'bg-[#009BFF] text-white' : 'bg-white text-[#0A1C2C]'}`;
+
+                if (isHTML) {
+                    messageBubble.innerHTML = content;
+                } else {
+                    messageBubble.textContent = content;
+                }
+                
+                const luritaAvatarUrl = 'https://i.imgur.com/7kNwkC5.png';
+                const currentUser = users.find(u => u.id === currentUserId);
+                const userAvatarUrl = currentUser ? currentUser.avatar : '';
+
+                const avatarImg = document.createElement('img');
+                avatarImg.className = 'w-8 h-8 rounded-full object-cover flex-shrink-0';
+
+                if (sender === 'user') {
+                    avatarImg.src = userAvatarUrl;
+                    avatarImg.alt = 'Avatar do Professor';
+                    messageWrapper.appendChild(messageBubble);
+                    messageWrapper.appendChild(avatarImg);
+                } else { // 'bot'
+                    avatarImg.src = luritaAvatarUrl;
+                    avatarImg.alt = 'Avatar da Lurita';
+                    messageWrapper.appendChild(avatarImg);
+                    messageWrapper.appendChild(messageBubble);
+                }
+
+                chatMessages.appendChild(messageWrapper);
+                scrollToBottom();
+            }
+
+            function showTypingIndicator() {
+                const typingWrapper = document.createElement('div');
+                typingWrapper.id = 'typing-indicator';
+                typingWrapper.className = 'flex justify-start items-start gap-3';
+                typingWrapper.innerHTML = `
+                    <img src="https://i.imgur.com/7kNwkC5.png" alt="Avatar da Lurita" class="w-8 h-8 rounded-full object-cover flex-shrink-0">
+                    <div class="bg-white p-3 rounded-2xl flex items-center space-x-1">
+                        <span class="block w-2 h-2 bg-slate-400 rounded-full animate-bounce" style="animation-delay: -0.32s;"></span>
+                        <span class="block w-2 h-2 bg-slate-400 rounded-full animate-bounce" style="animation-delay: -0.16s;"></span>
+                        <span class="block w-2 h-2 bg-slate-400 rounded-full animate-bounce"></span>
+                    </div>
+                `;
+                chatMessages.appendChild(typingWrapper);
+                scrollToBottom();
+            }
+
+            function removeTypingIndicator() {
+                const indicator = document.getElementById('typing-indicator');
+                if (indicator) {
+                    indicator.remove();
+                }
+            }
+
+            function clearActionButtons() {
+                actionButtons.innerHTML = '';
+            }
+            
+            function showUserInput() {
+                clearActionButtons();
+                const form = document.createElement('form');
+                form.id = 'user-input-form';
+                form.className = 'flex gap-2';
+                form.innerHTML = `
+                    <input type="text" id="user-input-field" class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-[#009BFF] focus:outline-none" placeholder="Digite sua mensagem...">
+                    <button type="submit" class="px-4 py-2 bg-[#009BFF] text-white font-medium rounded-lg hover:bg-[#007acc] transition-colors flex-shrink-0">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-5 h-5"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>
+                    </button>
+                `;
+                actionButtons.appendChild(form);
+                document.getElementById('user-input-field').focus();
+
+                form.addEventListener('submit', (event) => {
+                    event.preventDefault();
+                    const inputField = document.getElementById('user-input-field');
+                    const message = inputField.value.trim();
+                    if (message) {
+                        handleUserInput(message);
+                    }
+                });
+            }
+
+            function handleUserInput(message) {
+                addMessage(message, 'user');
+                clearActionButtons();
+                conversationState = 'awaiting_client';
+                
+                setTimeout(() => {
+                    showTypingIndicator();
+                    setTimeout(() => {
+                        removeTypingIndicator();
+                        addMessage("Para começar, por favor, me diga para qual etapa de ensino você deseja a trilha.", 'bot');
+                        displayClientOptions();
+                    }, 1200);
+                }, 500);
+            }
+
+            function displayClientOptions() {
+                clearActionButtons();
+                const buttonsWrapper = document.createElement('div');
+                buttonsWrapper.className = 'flex flex-wrap justify-center gap-2';
+                
+                clientes.forEach(cliente => {
+                    const button = document.createElement('button');
+                    button.className = 'px-4 py-2 bg-white text-[#003E6B] border border-slate-300 font-medium rounded-lg hover:bg-[#EBF8FF] transition-colors';
+                    button.textContent = cliente.nome_cliente;
+                    button.onclick = () => handleClientSelection(cliente.id_cliente, cliente.nome_cliente);
+                    buttonsWrapper.appendChild(button);
+                });
+                actionButtons.appendChild(buttonsWrapper);
+            }
+
+            function handleClientSelection(clientId, clientName) {
+                addMessage(clientName, 'user');
+                chatInput.clientId = clientId;
+                conversationState = 'awaiting_year';
+                clearActionButtons();
+                
+                setTimeout(() => {
+                    showTypingIndicator();
+                    setTimeout(() => {
+                        removeTypingIndicator();
+                        addMessage("Ótimo! Agora, para qual ano ou série você gostaria de ver a trilha?", 'bot');
+                        displayAnoOptions(clientId);
+                    }, 1000);
+                }, 300);
+            }
+            
+            function displayAnoOptions(clientId) {
+                clearActionButtons();
+                const buttonsWrapper = document.createElement('div');
+                buttonsWrapper.className = 'flex flex-wrap justify-center gap-2';
+
+                const anosDisponiveis = [...new Set(trilhas
+                    .filter(t => t.id_cliente === clientId)
+                    .map(t => t.ano_serie.trim())
+                )].sort();
+
+                anosDisponiveis.forEach(ano => {
+                    const button = document.createElement('button');
+                    button.className = 'px-4 py-2 bg-white text-[#003E6B] border border-slate-300 font-medium rounded-lg hover:bg-[#EBF8FF] transition-colors';
+                    button.textContent = ano;
+                    button.onclick = () => handleAnoSelection(ano);
+                    buttonsWrapper.appendChild(button);
+                });
+                actionButtons.appendChild(buttonsWrapper);
+            }
+
+            function handleAnoSelection(anoSerie) {
+                addMessage(anoSerie, 'user');
+                chatInput.anoSerie = anoSerie;
+                conversationState = 'awaiting_habilidades';
+                clearActionButtons();
+
+                setTimeout(() => {
+                    showTypingIndicator();
+                    setTimeout(() => {
+                        removeTypingIndicator();
+                        addMessage("Excelente. Quais habilidades da BNCC você gostaria de priorizar? (Pode selecionar uma ou mais)", 'bot');
+                        displayHabilidadeOptions(chatInput.clientId, chatInput.anoSerie);
+                    }, 1200);
+                }, 300);
+            }
+
+            function displayHabilidadeOptions(clientId, anoSerie) {
+                clearActionButtons();
+                const anoNumeroStr = anoSerie.match(/\d+/)[0];
+                const etapaNome = clientes.find(c => c.id_cliente === clientId).nome_cliente.replace("Ensino ", "");
+
+                const habilidadesDisponiveis = habilidades_bncc.filter(h => {
+                    if (h.etapa === "Médio") {
+                        return etapaNome === "Médio";
+                    }
+                    return h.etapa === etapaNome && h.ano === anoNumeroStr;
+                });
+                
+                if (habilidadesDisponiveis.length === 0) {
+                     addMessage("Não encontrei habilidades específicas para este ano. A seguir, indique o número de aulas.", 'bot');
+                     handleHabilidadeSelection([]);
+                     return;
+                }
+
+                let formHTML = `<form id="habilidade-form" class="space-y-3">`;
+                habilidadesDisponiveis.forEach(h => {
+                    formHTML += `
+                        <label class="flex items-start gap-3 p-3 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 cursor-pointer" title="${h.descricao}">
+                            <input type="checkbox" name="habilidade" value="${h.codigo_bncc}" class="custom-checkbox mt-1 flex-shrink-0 w-5 h-5 border-slate-300 rounded focus:ring-sky-500 text-sky-500">
+                            <div>
+                                <p class="font-medium text-slate-700">${h.palavra_chave}</p>
+                            </div>
+                        </label>
+                    `;
+                });
+                formHTML += `<button type="submit" class="w-full px-4 py-2 bg-[#009BFF] text-white font-medium rounded-lg hover:bg-[#007acc] transition-colors">Continuar</button></form>`;
+                
+                actionButtons.innerHTML = formHTML;
+
+                document.getElementById('habilidade-form').addEventListener('submit', (e) => {
+                    e.preventDefault();
+                    const selected = Array.from(document.querySelectorAll('input[name="habilidade"]:checked')).map(cb => cb.value);
+                    handleHabilidadeSelection(selected);
+                });
+            }
+            
+            function handleHabilidadeSelection(habilidades) {
+                chatInput.habilidades = habilidades;
+                if(habilidades.length > 0) {
+                    const selectedKeywords = habilidades.map(c => habilidades_bncc.find(h => h.codigo_bncc === c).palavra_chave);
+                    addMessage(`Habilidades: ${selectedKeywords.join(', ')}`, 'user');
+                }
+                conversationState = 'awaiting_aulas';
+                clearActionButtons();
+
+                 setTimeout(() => {
+                    showTypingIndicator();
+                    setTimeout(() => {
+                        removeTypingIndicator();
+                        addMessage("Ótimo! Para finalizar, quantas aulas tem disponíveis para esta trilha?", 'bot');
+                        displayAulaInput();
+                    }, 1200);
+                }, 300);
+            }
+
+            function displayAulaInput() {
+                clearActionButtons();
+                const form = document.createElement('form');
+                form.id = 'aulas-form';
+                form.className = 'flex gap-2';
+                form.innerHTML = `
+                    <input type="number" id="aulas-input-field" class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-[#009BFF] focus:outline-none" placeholder="Ex: 24" min="1">
+                    <button type="submit" class="px-4 py-2 bg-[#009BFF] text-white font-medium rounded-lg hover:bg-[#007acc] transition-colors flex-shrink-0">Gerar Trilha</button>
+                `;
+                actionButtons.appendChild(form);
+                document.getElementById('aulas-input-field').focus();
+
+                form.addEventListener('submit', (e) => {
+                    e.preventDefault();
+                    const inputField = document.getElementById('aulas-input-field');
+                    const numAulas = parseInt(inputField.value);
+                    if (isNaN(numAulas) || numAulas <= 0) {
+                        // Simple validation, no alert
+                        inputField.classList.add('border-red-500');
+                        return;
+                    }
+                    handleAulaInput(numAulas);
+                });
+            }
+            
+            function handleAulaInput(numAulas) {
+                chatInput.aulas = numAulas;
+                addMessage(`Disponibilidade de ${numAulas} aulas.`, 'user');
+                conversationState = 'done';
+                clearActionButtons();
+
+                setTimeout(() => {
+                    showTypingIndicator();
+                    setTimeout(() => {
+                        removeTypingIndicator();
+                        addMessage("Perfeito! Gerando trilha com base nas suas instruções...", 'bot');
+                        setTimeout(() => displayTrilha(chatInput.clientId, chatInput.anoSerie), 2000);
+                    }, 1200);
+                }, 300);
+            }
+
+            function displayTrilha(clienteId, anoSerie, trailData = null) {
+                let trilhaCursos;
+
+                if (trailData) {
+                    // Displaying a saved trail
+                    trilhaCursos = trailData.courses.map((courseId, index) => {
+                        const cursoInfo = cursos.find(c => c.id_curso === courseId);
+                        return {
+                            id_curso: courseId,
+                            ordem: index + 1,
+                            periodo: cursoInfo ? 'Geral' : 'Desconhecido' // Simplified period for saved trails
+                        };
+                    });
+                } else {
+                    // Generating a new trail
+                    const trilhaBase = trilhas.find(t => t.id_cliente === clienteId && t.ano_serie.trim() === anoSerie);
+                    if (!trilhaBase) {
+                        addMessage("Desculpe, não encontrei uma trilha para esta seleção.", 'bot');
+                        displayFinalOptions();
+                        return;
+                    }
+                    trilhaCursos = trilha_curso
+                        .filter(tc => tc.id_trilha === trilhaBase.id_trilha)
+                        .sort((a, b) => a.ordem - b.ordem);
+                }
+                
+                if (trilhaCursos.length === 0) {
+                     addMessage("Não encontrei cursos para esta trilha.", 'bot');
+                     displayFinalOptions();
+                     return;
+                }
+
+                currentGeneratedTrail = {
+                    id: trailData ? trailData.id : Date.now(),
+                    name: trailData ? trailData.name : `Trilha para ${anoSerie}`,
+                    courses: trilhaCursos.map(tc => tc.id_curso),
+                    isNew: !trailData
+                };
+
+                const periodos = trilhaCursos.reduce((acc, cursoTrilha) => {
+                    const periodo = cursoTrilha.periodo || 'Geral';
+                    if (!acc[periodo]) acc[periodo] = [];
+                    acc[periodo].push(cursoTrilha);
+                    return acc;
+                }, {});
+
+                let htmlContent = `<div class="space-y-6">`;
+                htmlContent += `<h1 class="text-2xl font-bold text-slate-800">${currentGeneratedTrail.name}</h1>`;
+
+                for (const nomePeriodo in periodos) {
+                    htmlContent += `
+                        <div>
+                            <h2 class="text-xl font-bold text-[#003E6B] border-b-2 border-slate-200 pb-2 mb-3">${nomePeriodo}</h2>
+                            <div class="space-y-3">
+                    `;
+                    periodos[nomePeriodo].forEach(cursoTrilha => {
+                        const cursoInfo = cursos.find(c => c.id_curso === cursoTrilha.id_curso);
+                        if (cursoInfo) {
+                            const habilidadesCodigos = curso_habilidade
+                                .filter(ch => ch.id_curso === cursoInfo.id_curso)
+                                .map(ch => ch.codigo_bncc);
+                            
+                            let bnccTagsHTML = '';
+                            if (habilidadesCodigos.length > 0) {
+                                bnccTagsHTML += `<div class="mt-2"><p class="text-xs font-medium text-slate-500 mb-1">Habilidades BNCC:</p><div class="flex flex-wrap gap-1">`;
+                                habilidadesCodigos.forEach(hCodigo => {
+                                    const habilidade = habilidades_bncc.find(h => h.codigo_bncc === hCodigo);
+                                    if(habilidade) {
+                                        bnccTagsHTML += `<span class="bncc-tag" title="${habilidade.descricao.replace(/"/g, '&quot;')}">${habilidade.palavra_chave}</span>`;
+                                    }
+                                });
+                                bnccTagsHTML += `</div></div>`;
+                            }
+
+                            htmlContent += `
+                                <div class="bg-slate-50 p-3 rounded-lg border border-slate-200">
+                                    <h3 class="font-semibold text-[#0A1C2C]">${cursoTrilha.ordem}. ${cursoInfo.nome_curso}</h3>
+                                    ${bnccTagsHTML}
+                                </div>
+                            `;
+                        }
+                    });
+                    htmlContent += `</div></div>`;
+                }
+                htmlContent += `</div>`;
+
+                addMessage(htmlContent, 'bot', true);
+                displayFinalOptions();
+            }
+
+            function displayFinalOptions() {
+                clearActionButtons();
+                const buttonsWrapper = document.createElement('div');
+                buttonsWrapper.className = 'grid grid-cols-2 gap-2';
+                
+                buttonsWrapper.innerHTML = `
+                    <button id="restart-chat-btn" class="w-full px-4 py-2 bg-slate-200 text-slate-700 font-medium rounded-lg hover:bg-slate-300 transition-colors">Nova Consulta</button>
+                    <button id="save-trail-btn" class="w-full px-4 py-2 bg-[#009BFF] text-white font-medium rounded-lg hover:bg-[#007acc] transition-colors">Salvar Trilha</button>
+                    <button id="edit-trail-btn" class="w-full px-4 py-2 bg-[#FFC107] text-black font-medium rounded-lg hover:bg-[#ffca2c] transition-colors">Editar Trilha</button>
+                    <button id="export-pdf-btn-chat" class="w-full px-4 py-2 bg-slate-200 text-slate-700 font-medium rounded-lg hover:bg-slate-300 transition-colors">Exportar PDF</button>
+                    <button id="export-csv-btn-chat" class="w-full px-4 py-2 bg-slate-200 text-slate-700 font-medium rounded-lg hover:bg-slate-300 transition-colors">Exportar CSV</button>
+                    <button id="export-start-btn-chat" class="w-full px-4 py-2 bg-slate-200 text-slate-700 font-medium rounded-lg hover:bg-slate-300 transition-colors">Exportar para Start</button>
+                `;
+                
+                actionButtons.appendChild(buttonsWrapper);
+
+                document.getElementById('restart-chat-btn').onclick = restartChat;
+                document.getElementById('save-trail-btn').onclick = promptSaveTrail;
+                document.getElementById('edit-trail-btn').onclick = () => showEditorView(currentGeneratedTrail);
+                document.getElementById('export-pdf-btn-chat').onclick = () => exportTrailAsPDF(currentGeneratedTrail);
+                document.getElementById('export-csv-btn-chat').onclick = () => exportTrailAsCSV(currentGeneratedTrail);
+                document.getElementById('export-start-btn-chat').onclick = () => { /* Placeholder for export to Start */ };
+            }
+
+            function promptSaveTrail() {
+                const existingTrail = savedTrails.find(t => t.id === currentGeneratedTrail.id);
+                if (existingTrail) {
+                    addMessage("Esta trilha já foi salva.", 'bot');
+                    return;
+                }
+
+                clearActionButtons();
+                const form = document.createElement('form');
+                form.className = 'space-y-3 p-2 bg-white rounded-lg border';
+                let anoOptions = anos.map(a => `<option value="${a}" ${a === chatInput.anoSerie ? 'selected' : ''}>${a}</option>`).join('');
+                let turmaOptions = turmas.map(t => `<option value="${t}">${t}</option>`).join('');
+
+                form.innerHTML = `
+                    <div>
+                        <label for="trail-name-input" class="block text-sm font-medium text-slate-700">Nome da Trilha</label>
+                        <input type="text" id="trail-name-input" class="mt-1 w-full px-3 py-2 border border-slate-300 rounded-lg" value="${currentGeneratedTrail.name}" required>
+                    </div>
+                    <div class="grid grid-cols-2 gap-4">
+                        <div>
+                            <label for="trail-year-select" class="block text-sm font-medium text-slate-700">Ano/Série</label>
+                            <select id="trail-year-select" class="mt-1 w-full px-3 py-2 border border-slate-300 rounded-lg bg-white">${anoOptions}</select>
+                        </div>
+                        <div>
+                            <label for="trail-class-select" class="block text-sm font-medium text-slate-700">Turma</label>
+                            <select id="trail-class-select" class="mt-1 w-full px-3 py-2 border border-slate-300 rounded-lg bg-white">${turmaOptions}</select>
+                        </div>
+                    </div>
+                    <div class="flex justify-end gap-2 pt-2">
+                        <button type="button" id="cancel-save-btn" class="px-4 py-2 bg-slate-200 text-slate-700 font-medium rounded-lg">Cancelar</button>
+                        <button type="submit" class="px-4 py-2 bg-[#009BFF] text-white font-medium rounded-lg">Confirmar</button>
+                    </div>
+                `;
+                actionButtons.appendChild(form);
+
+                form.addEventListener('submit', (e) => {
+                    e.preventDefault();
+                    const newName = document.getElementById('trail-name-input').value.trim();
+                    const selectedYear = document.getElementById('trail-year-select').value;
+                    const selectedClass = document.getElementById('trail-class-select').value;
+                    if (newName) {
+                        currentGeneratedTrail.name = newName;
+                        currentGeneratedTrail.ano = selectedYear;
+                        currentGeneratedTrail.turma = selectedClass;
+                        currentGeneratedTrail.isNew = false;
+                        savedTrails.push(currentGeneratedTrail);
+                        saveTrailsToStorage();
+                        addMessage(`Trilha "${newName}" salva para ${selectedYear} - ${selectedClass} com sucesso!`, 'bot');
+                        displayFinalOptions();
+                    }
+                });
+                document.getElementById('cancel-save-btn').onclick = displayFinalOptions;
+            }
+
+            function restartChat() {
+                showView('chat-view');
+                chatMessages.innerHTML = '';
+                clearActionButtons();
+                chatInput = {};
+                currentGeneratedTrail = null;
+                conversationState = 'awaiting_user_input';
+                startChat();
+            }
+
+            function startChat() {
+                showView('chat-view');
+                setTimeout(() => {
+                    addMessage("Olá! Eu sou a Lurita, sua assistente para trilhas de aprendizado da Start by Alura!", 'bot');
+                    setTimeout(() => {
+                       showUserInput();
+                    }, 1200);
+                }, 500);
+            }
+
+            function generateQuickTrail() {
+                const clienteId = 1; // Ensino Fundamental
+                const anoSerie = '6º Ano';
+                showView('chat-view');
+                chatMessages.innerHTML = ''; // Limpa o chat
+                addMessage(`Gerando uma trilha rápida para o ${anoSerie}...`, 'bot');
+                // Simula um pequeno atraso como o chatbot
+                setTimeout(() => {
+                    displayTrilha(clienteId, anoSerie);
+                }, 1500);
+            }
+
+            // --- LÓGICA DA VISUALIZAÇÃO DE TRILHAS SALVAS ---
+            function showSavedTrailsView(filter = null) {
+                showView('saved-trails-view');
+                const container = document.getElementById('saved-trails-container');
+                const title = document.querySelector('#saved-trails-view h1');
+                
+                // Limpa o conteúdo e remove botões de voltar antigos
+                container.innerHTML = '';
+                const oldBackButton = document.getElementById('back-to-classes-btn');
+                if(oldBackButton) oldBackButton.remove();
+
+                let trailsToDisplay = savedTrails;
+
+                if (filter && filter.turma) {
+                    trailsToDisplay = savedTrails.filter(t => t.turma === filter.turma && t.ano === filter.ano);
+                    title.innerHTML = `Trilhas Salvas - <span class="text-sky-600">${filter.ano} / ${filter.turma}</span>`;
+                    
+                    const backButton = document.createElement('button');
+                    backButton.id = 'back-to-classes-btn';
+                    backButton.className = "mb-2 text-sm text-sky-600 hover:underline flex items-center gap-1";
+                    backButton.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-4 h-4"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg> Voltar para todas as turmas`;
+                    backButton.onclick = () => showManageClassesView();
+                    title.insertAdjacentElement('afterend', backButton);
+
+                } else {
+                    title.textContent = 'Minhas Trilhas Salvas';
+                }
+
+
+                if (trailsToDisplay.length === 0) {
+                    let emptyMessage = '<p class="text-slate-500">Nenhuma trilha encontrada.</p>';
+                    if(filter && filter.turma) {
+                        emptyMessage = `<p class="text-slate-500">Nenhuma trilha salva para ${filter.ano} / ${filter.turma}.</p>`;
+                    } else if (savedTrails.length === 0) {
+                        // Mensagem original para quando não há trilhas
+                         container.innerHTML = `
+                            <div class="text-center py-10">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-16 h-16 mx-auto text-slate-300 mb-4"><path d="M4 11a9 9 0 0 1 9 9"/><path d="M4 4a16 16 0 0 1 16 16"/><circle cx="5" cy="19" r="1"/></svg>
+                                <p class="text-slate-500 mb-4">Você ainda não tem nenhuma trilha salva.</p>
+                                <button id="quick-trail-btn" class="px-6 py-3 bg-sky-500 text-white font-medium rounded-lg hover:bg-sky-600 transition-colors">
+                                    Gerar Trilha Rápida (6º Ano)
+                                </button>
+                            </div>
+                        `;
+                        document.getElementById('quick-trail-btn').onclick = generateQuickTrail;
+                        return;
+                    }
+                    container.innerHTML = emptyMessage;
+                    return;
+                }
+
+                trailsToDisplay.forEach(trail => {
+                    const trailCard = document.createElement('div');
+                    trailCard.className = 'bg-slate-50 p-4 rounded-lg border border-slate-200';
+
+                    // Info section
+                    const infoDiv = document.createElement('div');
+                    infoDiv.innerHTML = `
+                        <h2 class="font-bold text-lg text-slate-800">${trail.name}</h2>
+                        <p class="text-sm text-slate-500">${trail.courses.length} cursos</p>
+                        ${trail.ano && trail.turma ? `<div class="mt-2"><span class="text-xs font-semibold bg-white text-slate-600 px-2 py-1 rounded-full">${trail.ano}</span> <span class="text-xs font-semibold bg-white text-slate-600 px-2 py-1 rounded-full">${trail.turma}</span></div>` : ''}
+                    `;
+                    
+                    // Ratings section
+                    const ratingsDiv = document.createElement('div');
+                    ratingsDiv.className = 'mt-3 pt-3 border-t border-slate-200';
+                    if (trail.rating) {
+                        ratingsDiv.innerHTML = `
+                            <div class="text-sm text-slate-600 flex flex-col gap-1">
+                                <div class="flex items-center gap-2">
+                                    <span class="font-medium w-24">BNCC:</span>
+                                    <div class="star-rating">${generateStars(trail.rating.bncc, 'text-sky-500')}</div>
+                                </div>
+                                <div class="flex items-center gap-2">
+                                    <span class="font-medium w-24">Fit da Turma:</span>
+                                    <div class="star-rating">${generateStars(trail.rating.turma, 'text-amber-500')}</div>
+                                </div>
+                            </div>
+                        `;
+                    } else {
+                        ratingsDiv.innerHTML = '<p class="text-sm text-slate-400">Trilha ainda não avaliada.</p>';
+                    }
+
+                    // Buttons section
+                    const buttonsDiv = document.createElement('div');
+                    buttonsDiv.className = 'flex items-center flex-wrap gap-2 justify-start mt-4';
+                    buttonsDiv.innerHTML = `
+                        <button class="view-btn px-3 py-1 bg-sky-100 text-sky-700 rounded-md text-sm font-medium hover:bg-sky-200">Ver</button>
+                        <button class="edit-btn px-3 py-1 bg-amber-100 text-amber-700 rounded-md text-sm font-medium hover:bg-amber-200">Editar</button>
+                        <button class="rate-btn px-3 py-1 bg-green-100 text-green-700 rounded-md text-sm font-medium hover:bg-green-200">${trail.rating ? 'Reavaliar' : 'Avaliar'}</button>
+                        <button class="export-pdf-btn px-3 py-1 bg-slate-200 text-slate-700 rounded-md text-sm font-medium hover:bg-slate-300">Exportar PDF</button>
+                        <button class="export-csv-btn px-3 py-1 bg-slate-200 text-slate-700 rounded-md text-sm font-medium hover:bg-slate-300">Exportar CSV</button>
+                        <button class="export-start-btn px-3 py-1 bg-slate-200 text-slate-700 rounded-md text-sm font-medium hover:bg-slate-300">Exportar p/ Start</button>
+                        <button class="delete-btn px-3 py-1 bg-red-100 text-red-700 rounded-md text-sm font-medium hover:bg-red-200">Excluir</button>
+                    `;
+                    
+                    // Add listeners to buttons
+                    buttonsDiv.querySelector('.view-btn').onclick = () => {
+                        showView('chat-view');
+                        chatMessages.innerHTML = '';
+                        addMessage(`Carregando a trilha: ${trail.name}`, 'bot');
+                        displayTrilha(null, null, trail);
+                    };
+                    buttonsDiv.querySelector('.edit-btn').onclick = () => showEditorView(trail);
+                    buttonsDiv.querySelector('.rate-btn').onclick = () => showRatingModal(trail);
+                    buttonsDiv.querySelector('.export-pdf-btn').onclick = () => exportTrailAsPDF(trail);
+                    buttonsDiv.querySelector('.export-csv-btn').onclick = () => exportTrailAsCSV(trail);
+                    buttonsDiv.querySelector('.export-start-btn').onclick = () => { /* Placeholder for export to Start */ };
+                    buttonsDiv.querySelector('.delete-btn').onclick = () => deleteTrail(trail.id);
+                    
+                    // Append all parts to the card
+                    trailCard.appendChild(infoDiv);
+                    trailCard.appendChild(ratingsDiv);
+                    trailCard.appendChild(buttonsDiv);
+                    container.appendChild(trailCard);
+                });
+            }
+            
+            function showManageClassesView() {
+                showView('manage-classes-view');
+                const container = document.getElementById('manage-classes-container');
+                container.innerHTML = '';
+
+                // Agrupa as trilhas por ano e depois por turma
+                const turmasPorAno = savedTrails.reduce((acc, trail) => {
+                    const ano = trail.ano || 'Sem Ano';
+                    const turma = trail.turma || 'Sem Turma';
+
+                    if (!acc[ano]) {
+                        acc[ano] = {};
+                    }
+                    if (!acc[ano][turma]) {
+                        acc[ano][turma] = [];
+                    }
+                    acc[ano][turma].push(trail);
+                    return acc;
+                }, {});
+
+                const anosOrdenados = Object.keys(turmasPorAno).sort();
+
+                if (anosOrdenados.length === 0) {
+                    container.innerHTML = `<p class="text-slate-500 col-span-full">Nenhuma trilha foi salva para uma turma ainda. Salve uma trilha para começar a gerenciar.</p>`;
+                    return;
+                }
+                
+                // Remove a grade do container principal para adicionar seções
+                container.classList.remove('grid', 'md:grid-cols-2', 'gap-4');
+                container.classList.add('space-y-6');
+
+                anosOrdenados.forEach(ano => {
+                    const anoSection = document.createElement('div');
+                    
+                    const anoTitle = document.createElement('h2');
+                    anoTitle.className = 'text-xl font-bold text-slate-700 pb-2 border-b border-slate-200 mb-3';
+                    anoTitle.textContent = ano;
+                    anoSection.appendChild(anoTitle);
+
+                    const turmasGrid = document.createElement('div');
+                    turmasGrid.className = 'grid grid-cols-1 md:grid-cols-2 gap-4';
+
+                    const turmasOrdenadas = Object.keys(turmasPorAno[ano]).sort();
+
+                    turmasOrdenadas.forEach(turma => {
+                        const turmaCard = document.createElement('a');
+                        turmaCard.href = '#';
+                        turmaCard.className = 'block p-4 bg-slate-50 rounded-lg border hover:shadow-md transition-all';
+                        const trailsForTurma = turmasPorAno[ano][turma];
+                        
+                        turmaCard.innerHTML = `
+                            <h3 class="font-bold text-lg text-[#003E6B]">${turma}</h3>
+                            <p class="text-sm text-slate-500">${trailsForTurma.length} trilha(s) salva(s)</p>
+                        `;
+                        
+                        turmaCard.onclick = (e) => {
+                            e.preventDefault();
+                            showSavedTrailsView({ turma: turma, ano: ano }); // Passa o ano também, para um filtro mais preciso
+                        };
+                        turmasGrid.appendChild(turmaCard);
+                    });
+
+                    anoSection.appendChild(turmasGrid);
+                    container.appendChild(anoSection);
+                });
+            }
+
+            function deleteTrail(trailId) {
+                savedTrails = savedTrails.filter(t => t.id !== trailId);
+                saveTrailsToStorage();
+                showSavedTrailsView(); // Refresh the view
+            }
+
+            function showRatingModal(trail) {
+                const modalOverlay = document.getElementById('rating-modal-overlay');
+                const modal = document.getElementById('rating-modal');
+
+                // Check for existing ratings to pre-fill the form
+                const currentBnccRating = trail.rating ? trail.rating.bncc : null;
+                const currentTurmaRating = trail.rating ? trail.rating.turma : null;
+
+                modal.innerHTML = `
+                    <h2 class="text-xl font-bold text-slate-800 mb-6">Avaliar Trilha: <span class="font-normal">${trail.name}</span></h2>
+                    <form id="rating-form">
+                        <fieldset class="mb-6">
+                            <legend class="font-medium text-slate-700 mb-3">1. A trilha atende os conteúdos da BNCC?</legend>
+                            <div class="flex flex-col sm:flex-row justify-between gap-4">
+                                <label class="flex items-center gap-2 cursor-pointer p-2 rounded-md hover:bg-slate-50 flex-1"><input type="radio" name="bncc" value="1" class="text-sky-500 focus:ring-sky-500" required ${currentBnccRating === '1' ? 'checked' : ''}> Não atende</label>
+                                <label class="flex items-center gap-2 cursor-pointer p-2 rounded-md hover:bg-slate-50 flex-1"><input type="radio" name="bncc" value="2" class="text-sky-500 focus:ring-sky-500" ${currentBnccRating === '2' ? 'checked' : ''}> Atende parcialmente</label>
+                                <label class="flex items-center gap-2 cursor-pointer p-2 rounded-md hover:bg-slate-50 flex-1"><input type="radio" name="bncc" value="3" class="text-sky-500 focus:ring-sky-500" ${currentBnccRating === '3' ? 'checked' : ''}> Atende</label>
+                            </div>
+                        </fieldset>
+                        <fieldset class="mb-8">
+                            <legend class="font-medium text-slate-700 mb-3">2. A trilha atende as necessidades da turma?</legend>
+                            <div class="flex flex-col sm:flex-row justify-between gap-4">
+                                <label class="flex items-center gap-2 cursor-pointer p-2 rounded-md hover:bg-slate-50 flex-1"><input type="radio" name="turma" value="1" class="text-sky-500 focus:ring-sky-500" required ${currentTurmaRating === '1' ? 'checked' : ''}> Não atende</label>
+                                <label class="flex items-center gap-2 cursor-pointer p-2 rounded-md hover:bg-slate-50 flex-1"><input type="radio" name="turma" value="2" class="text-sky-500 focus:ring-sky-500" ${currentTurmaRating === '2' ? 'checked' : ''}> Atende parcialmente</label>
+                                <label class="flex items-center gap-2 cursor-pointer p-2 rounded-md hover:bg-slate-50 flex-1"><input type="radio" name="turma" value="3" class="text-sky-500 focus:ring-sky-500" ${currentTurmaRating === '3' ? 'checked' : ''}> Atende</label>
+                            </div>
+                        </fieldset>
+                        <div class="flex justify-end gap-3 mt-6">
+                            <button type="button" id="cancel-rating-btn" class="px-4 py-2 bg-slate-200 rounded-lg font-medium hover:bg-slate-300 transition-colors">Cancelar</button>
+                            <button type="submit" class="px-4 py-2 bg-green-500 text-white rounded-lg font-medium hover:bg-green-600 transition-colors">Salvar Avaliação</button>
+                        </div>
+                    </form>
+                `;
+
+                modalOverlay.classList.remove('hidden');
+
+                document.getElementById('cancel-rating-btn').onclick = () => {
+                    modalOverlay.classList.add('hidden');
+                };
+
+                document.getElementById('rating-form').onsubmit = (e) => {
+                    e.preventDefault();
+                    const formData = new FormData(e.target);
+                    const trailToUpdate = savedTrails.find(t => t.id === trail.id);
+                    if (trailToUpdate) {
+                        trailToUpdate.rating = {
+                            bncc: formData.get('bncc'),
+                            turma: formData.get('turma')
+                        };
+                        saveTrailsToStorage();
+                    }
+                    
+                    modal.innerHTML = `
+                        <div class="text-center py-4">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="w-16 h-16 mx-auto text-green-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                            </svg>
+                            <h3 class="text-lg font-medium text-slate-700 mt-4 mb-4">Avaliação enviada com sucesso!</h3>
+                            <button id="close-confirm-btn" class="mt-4 px-6 py-2 bg-sky-500 text-white rounded-lg hover:bg-sky-600 transition-colors">Fechar</button>
+                        </div>
+                    `;
+                    document.getElementById('close-confirm-btn').onclick = () => {
+                         modalOverlay.classList.add('hidden');
+                         showSavedTrailsView(); // Refresh the main view
+                    };
+                };
+            }
+            
+            function generateStars(rating, colorClass) {
+                let starsHTML = '';
+                const ratingNum = parseInt(rating, 10);
+                for (let i = 1; i <= 3; i++) {
+                    if (i <= ratingNum) {
+                        starsHTML += `<svg class="${colorClass}" fill="currentColor" viewBox="0 0 20 20"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"></path></svg>`;
+                    } else {
+                        starsHTML += `<svg class="text-slate-300" fill="currentColor" viewBox="0 0 20 20"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"></path></svg>`;
+                    }
+                }
+                return starsHTML;
+            }
+
+            // --- FUNÇÕES DE EXPORTAÇÃO ---
+            function getTrailDataForExport(trail) {
+                return trail.courses.map((courseId, index) => {
+                    const cursoInfo = cursos.find(c => c.id_curso === courseId) || {};
+                    const habilidades = curso_habilidade
+                        .filter(ch => ch.id_curso === courseId)
+                        .map(ch => {
+                            const hab = habilidades_bncc.find(h => h.codigo_bncc === ch.codigo_bncc);
+                            return hab ? `${ch.codigo_bncc}: ${hab.palavra_chave}` : ch.codigo_bncc;
+                        })
+                        .join('; ');
+                    return {
+                        ordem: index + 1,
+                        nome: cursoInfo.nome_curso || 'Curso não encontrado',
+                        aulas: cursoInfo.aulas_previstas || 'N/A',
+                        habilidades: habilidades || 'Nenhuma'
+                    };
+                });
+            }
+
+            function exportTrailAsCSV(trail) {
+                const trailData = getTrailDataForExport(trail);
+                const headers = ['Ordem', 'Nome do Curso', 'Aulas Previstas', 'Habilidades BNCC'];
+                let csvContent = "data:text/csv;charset=utf-8," + headers.join(',') + '\n';
+
+                trailData.forEach(row => {
+                    const values = [
+                        row.ordem,
+                        `"${row.nome.replace(/"/g, '""')}"`,
+                        row.aulas,
+                        `"${row.habilidades.replace(/"/g, '""')}"`
+                    ];
+                    csvContent += values.join(',') + '\n';
+                });
+
+                const encodedUri = encodeURI(csvContent);
+                const link = document.createElement("a");
+                link.setAttribute("href", encodedUri);
+                link.setAttribute("download", `${trail.name}.csv`);
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+            }
+
+            function exportTrailAsPDF(trail) {
+                const { jsPDF } = window.jspdf;
+                const doc = new jsPDF();
+                const trailData = getTrailDataForExport(trail);
+
+                doc.setFontSize(18);
+                doc.text(trail.name, 14, 22);
+                
+                const tableColumn = ["Ordem", "Nome do Curso", "Habilidades BNCC"];
+                const tableRows = [];
+
+                trailData.forEach(item => {
+                    const row = [
+                        item.ordem,
+                        item.nome,
+                        item.habilidades
+                    ];
+                    tableRows.push(row);
+                });
+
+                doc.autoTable({
+                    head: [tableColumn],
+                    body: tableRows,
+                    startY: 30,
+                    theme: 'grid',
+                    styles: {
+                        fontSize: 9,
+                        cellPadding: 2,
+                    },
+                    headStyles: {
+                        fillColor: [0, 45, 75] // #002D4B
+                    }
+                });
+                
+                doc.save(`${trail.name}.pdf`);
+            }
+
+
+            // --- LÓGICA DO EDITOR DE TRILHA ---
+            let currentlyEditingTrail = null;
+
+            function showEditorView(trail) {
+                currentlyEditingTrail = JSON.parse(JSON.stringify(trail)); // Deep copy to avoid modifying original
+                showView('trail-editor-view');
+                trailEditorView.innerHTML = `
+                    <div class="flex justify-between items-center pb-2 border-b">
+                        <input type="text" id="editor-trail-name" class="text-2xl font-bold text-[#003E6B] w-full p-2 -ml-2 rounded-md hover:bg-slate-100 focus:bg-slate-100 focus:ring-2 focus:ring-sky-500 outline-none" value="${currentlyEditingTrail.name}">
+                        <div class="flex gap-2">
+                            <button id="editor-cancel-btn" class="px-4 py-2 bg-slate-200 rounded-lg font-medium hover:bg-slate-300">Cancelar</button>
+                            <button id="editor-save-btn" class="px-4 py-2 bg-green-500 text-white rounded-lg font-medium hover:bg-green-600">Salvar Alterações</button>
+                        </div>
+                    </div>
+                    <div class="flex-grow grid grid-cols-1 md:grid-cols-2 gap-6 overflow-y-auto">
+                        <div id="trail-editor-container">
+                            <h3 class="font-bold text-lg mb-2">Cursos na Trilha</h3>
+                            <ul id="editable-courses-list" class="space-y-2">
+                                <!-- Cursos da trilha aqui -->
+                            </ul>
+                        </div>
+                        <div>
+                            <h3 class="font-bold text-lg mb-2">Adicionar Cursos</h3>
+                            <input type="text" id="course-search-input" placeholder="Buscar por nome do curso..." class="w-full p-2 border rounded-md mb-2">
+                            <ul id="course-search-results" class="space-y-2 h-96 overflow-y-auto border rounded-md p-2 bg-slate-50">
+                                <!-- Resultados da busca aqui -->
+                            </ul>
+                        </div>
+                    </div>
+                `;
+                renderEditableCourses();
+                renderCourseSearchResults('');
+
+                // Event listeners for editor
+                document.getElementById('editor-cancel-btn').onclick = showSavedTrailsView;
+                document.getElementById('editor-save-btn').onclick = saveTrailChanges;
+                document.getElementById('editor-trail-name').onchange = (e) => { currentlyEditingTrail.name = e.target.value; };
+                document.getElementById('course-search-input').oninput = (e) => renderCourseSearchResults(e.target.value);
+            
+                // Drag and Drop
+                const list = document.getElementById('editable-courses-list');
+                let draggingElement = null;
+
+                list.addEventListener('dragstart', (e) => {
+                    draggingElement = e.target;
+                    setTimeout(() => e.target.classList.add('dragging'), 0);
+                });
+
+                list.addEventListener('dragend', (e) => {
+                    draggingElement.classList.remove('dragging');
+                    draggingElement = null;
+                });
+
+                list.addEventListener('dragover', (e) => {
+                    e.preventDefault();
+                    const afterElement = getDragAfterElement(list, e.clientY);
+                    const draggable = document.querySelector('.dragging');
+                    if (afterElement == null) {
+                        list.appendChild(draggable);
+                    } else {
+                        list.insertBefore(draggable, afterElement);
+                    }
+                    updateCourseOrderFromDOM();
+                });
+            }
+
+            function getDragAfterElement(container, y) {
+                const draggableElements = [...container.querySelectorAll('.draggable-item:not(.dragging)')];
+                return draggableElements.reduce((closest, child) => {
+                    const box = child.getBoundingClientRect();
+                    const offset = y - box.top - box.height / 2;
+                    if (offset < 0 && offset > closest.offset) {
+                        return { offset: offset, element: child };
+                    } else {
+                        return closest;
+                    }
+                }, { offset: Number.NEGATIVE_INFINITY }).element;
+            }
+
+            function updateCourseOrderFromDOM() {
+                const courseElements = document.querySelectorAll('#editable-courses-list .draggable-item');
+                const newCourseOrder = Array.from(courseElements).map(el => el.dataset.courseId);
+                currentlyEditingTrail.courses = newCourseOrder;
+            }
+
+            function renderEditableCourses() {
+                const list = document.getElementById('editable-courses-list');
+                list.innerHTML = '';
+                currentlyEditingTrail.courses.forEach((courseId, index) => {
+                    const cursoInfo = cursos.find(c => c.id_curso === courseId);
+                    if (cursoInfo) {
+                        const listItem = document.createElement('li');
+                        listItem.dataset.courseId = courseId;
+                        listItem.draggable = true;
+                        listItem.className = 'draggable-item flex items-center justify-between p-2 bg-white border rounded-md shadow-sm';
+                        listItem.innerHTML = `
+                            <div class="flex items-center gap-2">
+                                <span class="text-slate-400 font-bold">${index + 1}</span>
+                                <span>${cursoInfo.nome_curso}</span>
+                            </div>
+                            <button class="remove-course-btn text-red-500 hover:text-red-700">&times;</button>
+                        `;
+                        list.appendChild(listItem);
+                        listItem.querySelector('.remove-course-btn').onclick = () => removeCourseFromEditor(courseId);
+                    }
+                });
+            }
+
+            function renderCourseSearchResults(query) {
+                const resultsList = document.getElementById('course-search-results');
+                resultsList.innerHTML = '';
+                const lowerCaseQuery = query.toLowerCase();
+                const filteredCursos = cursos.filter(c => c.nome_curso.toLowerCase().includes(lowerCaseQuery));
+                
+                filteredCursos.forEach(curso => {
+                    if (currentlyEditingTrail.courses.includes(curso.id_curso)) return; // Don't show already added courses
+                    const listItem = document.createElement('li');
+                    listItem.className = 'flex justify-between items-center p-2 bg-white border rounded-md';
+                    listItem.innerHTML = `
+                        <span>${curso.nome_curso}</span>
+                        <button class="add-course-btn text-green-500 hover:text-green-700">+</button>
+                    `;
+                    resultsList.appendChild(listItem);
+                    listItem.querySelector('.add-course-btn').onclick = () => addCourseToEditor(curso.id_curso);
+                });
+            }
+
+            function addCourseToEditor(courseId) {
+                currentlyEditingTrail.courses.push(courseId);
+                renderEditableCourses();
+                renderCourseSearchResults(document.getElementById('course-search-input').value); // Refresh search results
+            }
+
+            function removeCourseFromEditor(courseId) {
+                currentlyEditingTrail.courses = currentlyEditingTrail.courses.filter(id => id !== courseId);
+                renderEditableCourses();
+                renderCourseSearchResults(document.getElementById('course-search-input').value); // Refresh search results
+            }
+
+            function saveTrailChanges() {
+                const index = savedTrails.findIndex(t => t.id === currentlyEditingTrail.id);
+                if (index > -1) {
+                    savedTrails[index] = currentlyEditingTrail;
+                } else {
+                    currentlyEditingTrail.isNew = false;
+                    savedTrails.push(currentlyEditingTrail);
+                }
+                saveTrailsToStorage();
+                showSavedTrailsView();
+            }
+
+            // --- INICIALIZAÇÃO E EVENTOS GERAIS ---
+            function updateSavedTrailsMenu() {
+                const submenu = document.getElementById('saved-trails-submenu');
+                submenu.innerHTML = '';
+                if (savedTrails.length > 0) {
+                    savedTrails.forEach(trail => {
+                        const link = document.createElement('a');
+                        link.href = '#';
+                        link.className = 'block px-4 py-1 text-xs rounded-md text-slate-400 hover:bg-[#003E6B] hover:text-white';
+                        link.textContent = trail.name;
+                        link.onclick = (e) => {
+                            e.preventDefault();
+                            showView('chat-view');
+                            chatMessages.innerHTML = '';
+                            addMessage(`Carregando a trilha: ${trail.name}`, 'bot');
+                            displayTrilha(null, null, trail);
+                        };
+                        submenu.appendChild(link);
+                    });
+                }
+            }
+            
+            const trilhasMenuButton = document.getElementById('trilhas-menu-button');
+            const trilhasDropdown = document.getElementById('trilhas-dropdown');
+            const trilhasChevron = document.getElementById('trilhas-chevron');
+
+            function initialize() {
+                updateProfileDisplay();
+                loadTrailsFromStorage();
+                showManagementView();
+
+                // Sidebar events
+                document.getElementById('new-trail-btn').onclick = (e) => { e.preventDefault(); restartChat(); };
+                document.getElementById('start-chat-btn-sidebar').onclick = (e) => { e.preventDefault(); restartChat(); };
+                document.getElementById('start-chat-btn-panel').onclick = (e) => { e.preventDefault(); restartChat(); };
+                document.getElementById('saved-trails-btn').onclick = (e) => { e.preventDefault(); showSavedTrailsView(); };
+                document.getElementById('painel-gestao-btn').onclick = (e) => { e.preventDefault(); showManagementView(); };
+                document.getElementById('extra-content-btn').onclick = (e) => { e.preventDefault(); showView('extra-content-view'); };
+                document.getElementById('manage-trails-link').onclick = (e) => { e.preventDefault(); showSavedTrailsView(); };
+                document.getElementById('manage-classes-btn').onclick = (e) => { e.preventDefault(); showManageClassesView(); };
+
+
+                window.addEventListener('click', (event) => {
+                    if (!profileMenuContainer.contains(event.target)) {
+                        profileDropdown.classList.add('hidden');
+                    }
+                });
+                
+                trilhasMenuButton.addEventListener('click', () => {
+                    trilhasDropdown.classList.toggle('hidden');
+                    trilhasChevron.classList.toggle('rotate-180');
+                    if (!trilhasDropdown.classList.contains('hidden')) {
+                        updateSidebarActiveState('trilhas-menu-button');
+                    }
+                });
+            }
+
+            initialize();
+        });
+    </script>
+</body>
+</html>
